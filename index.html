@@ -655,21 +655,22 @@ float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.
 float ns(vec2 i){vec2 a=floor(i),b=fract(i); b=b*b*(3.-2.*b);return mix(mix(h(a),h(a+vec2(1.,0.)),b.x),mix(h(a+vec2(0.,1.)),h(a+1.),b.x),b.y);}
 void main(){
 vec3 d=normalize(front+uv.x*right*tang.x+uv.y*up*tang.y);
-vec2 az=vec2(atan(d.x,d.z), d.y);
+vec2 ring=normalize(d.xz+vec2(.0001,0.));
+vec2 skyUV=ring+vec2(d.y*.71,d.y*3.1);
 vec3 moon=normalize(vec3(-.42,.30,.87));
 float M=max(0.,dot(d,moon));
 float hori=exp(-max(d.y,0.)*7.);
 vec3 c=mix(vec3(.020,.025,.071),vec3(.100,.208,.246),hori);
-vec2 sv=az*230.;
+vec2 sv=skyUV*170.;
 float star=step(.986,h(floor(sv)))*(1.-smoothstep(.03,.2,length(fract(sv)-.5)))*smoothstep(.03,.32,d.y);
 c+=star*(1.-severity*.86)*(.5+.25*sin(time*1.6+h(floor(sv))*33.));
-float cl=ns(az*vec2(7.,35.)+vec2(time*.005,0.))*.72+ns(az*vec2(18.,75.))*.28;
+float cl=ns(skyUV*vec2(7.,12.)+vec2(time*.005,0.))*.72+ns(skyUV*vec2(18.,25.))*.28;
 float clouds=smoothstep(.40,.81,cl)*smoothstep(.015,.09,d.y)*(1.-smoothstep(.11,.38,d.y));
-c+=clouds*vec3(.078,.10,.14);c*=1.-clouds*.44;float frontCloud=smoothstep(.34,.71,ns(az*vec2(3.6,17.)+vec2(time*.020,0.))*.70+ns(az*vec2(9.9,32.)-vec2(time*.012,0.))*.30);c=mix(c,vec3(.021,.051,.086)*(1.+1.55*frontCloud),severity*frontCloud*.84);
+c+=clouds*vec3(.078,.10,.14);c*=1.-clouds*.44;float frontCloud=smoothstep(.34,.71,ns(skyUV*vec2(3.6,6.)+vec2(time*.020,0.))*.70+ns(skyUV*vec2(9.9,11.)-vec2(time*.012,0.))*.30);c=mix(c,vec3(.021,.051,.086)*(1.+1.55*frontCloud),severity*frontCloud*.84);
 c+=vec3(.34,.47,.65)*pow(M,200.)*.34;
-float disc=smoothstep(.99975,.99988,M);c+=disc*vec3(.81,.88,.91)*(.72+.28*ns(az*310.));
-float farRidge=ns(vec2(az.x*4.,8.))*0.19+ns(vec2(az.x*11.,4.))*.053-.018;
-float nearRidge=ns(vec2(az.x*7.,13.))*.105+ns(vec2(az.x*18.,17.))*.038-.038;
+float disc=smoothstep(.99975,.99988,M);c+=disc*vec3(.81,.88,.91)*(.72+.28*ns(skyUV*310.));
+float farRidge=ns(ring*4.+vec2(1.,8.))*.19+ns(ring*11.+4.)*.053-.018;
+float nearRidge=ns(ring*7.+vec2(3.,13.))*.105+ns(ring*18.+17.)*.038-.038;
 c=mix(vec3(.079,.139,.202),c,smoothstep(farRidge-.005,farRidge+.004,d.y));
 c=mix(vec3(.039,.099,.115),c,smoothstep(nearRidge-.004,nearRidge+.003,d.y));
 gl_FragColor=vec4(c,1.);
