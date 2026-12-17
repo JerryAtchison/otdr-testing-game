@@ -10,7 +10,9 @@ Troubleshoot a fiber link in your browser. Find Link B, capture a baseline, and 
 - **Mouse:** Drag to look, or click **Capture mouse** for free-look. Press Esc to release the mouse.
 - **Touch:** Hold the on-screen movement buttons, drag to look, and tap the action buttons to interact or climb.
 
-Between mission actions, you can get into the service van. Use W/S or ↑/↓ to drive, A/D or ←/→ to steer (the movement pad also works), and E to park and get out. Try the ramps, cross the river on the rope swing, or use the pole on the creekside table to catch and release fish. Feeding the cow by the fence is optional too.
+Once the callout starts, press **V** or tap **Drive van** at any point. Driving pauses a scan or cutscene until you choose **Resume callout**. While exploring on foot, you can also enter at the van door and park and get out wherever there’s room. Use W/S or ↑/↓ to drive, A/D or ←/→ to steer (the movement pad also works), and E or V to exit.
+
+The creek is down the road behind the starting area. Park nearby to cross the river on the rope swing, or use the pole on the creekside table to catch and release fish. Feeding the cow by the fence is optional too.
 
 Follow the lanterns to the creek, look for fireflies along the banks, and watch the cow come over to eat after you leave her hay. The game honors reduced-motion preferences for ambient creek effects.
 
