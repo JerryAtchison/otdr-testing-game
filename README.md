@@ -9,7 +9,7 @@ At a cabinet, interact to **unlock** it with your site key, then **open** it and
 ## Controls
 
 - **Keyboard:** WASD to move, ←/→ to turn, E to interact, F for the flashlight, and R to radio the tower climber. Hold W or ↑ to climb, or tap **Climb ladder** to advance a few rungs. Let go to hold your position.
-- **Mouse:** Drag to look, or click **Capture mouse** for free-look. Press Esc to release the mouse.
+- **Mouse:** Drag to look, or click **Capture mouse** for free-look. Press Esc to release the mouse. Scroll over the 3D view or the OTDR trace to zoom in or out.
 - **Touch:** Hold the on-screen movement buttons, drag to look, and tap the action buttons to interact or climb.
 
 Once the callout starts, press **V** or tap **Drive van** at any point. Driving pauses a scan or cutscene until you choose **Resume callout**. While exploring on foot, you can also enter at the van door and park and get out wherever there’s room. Use W/S or ↑/↓ to drive, A/D or ←/→ to steer (the movement pad also works), and E or V to exit.
