@@ -40,6 +40,10 @@
 #collectible-toast:not([hidden]){animation:collectible-pop .24s ease-out}
 @keyframes collectible-pop{from{transform:translateY(-10px) scale(.93);opacity:0}to{transform:none;opacity:1}}
 @media(prefers-reduced-motion:reduce){#collectible-toast:not([hidden]){animation:none}}
+#van-boost{position:fixed;z-index:11;right:12px;bottom:max(86px,26%);display:grid;gap:4px;width:min(144px,32vw);padding:8px;border:1px solid #ffdc91;border-radius:10px;background:#172534;color:#fff4d8}
+#van-boost-meter{width:100%;accent-color:#ffdc91}
+#van-boost-button{min-height:44px;padding:5px 8px;touch-action:none}
+#van-boost-status{font-size:12px}
 </style>
 <canvas id="world" aria-label="3D cell site"></canvas><canvas id="overlay" aria-hidden="true"></canvas><div id="hud"><div class="top"><div><small>STORM SHIFT / FIELD SERVICE</small><h1>OTDR Testing Game</h1></div><div><div class="clock" id="clock">03:00</div><button id="sound" style="padding:6px;margin-top:6px;font-size:12px" aria-pressed="false">Sound off</button></div></div><div class="mission"><small id="step">DISPATCH</small><p id="objective">Restore the offline fiber link.</p><div class="ledger" id="ledger"></div></div><div class="cross">+</div><div class="bottom"><div class="buttons" id="pad"><button data-k="ArrowLeft" aria-label="Turn left">⟲</button><button data-k="KeyW" aria-label="Walk forward">▲</button><button data-k="ArrowRight" aria-label="Turn right">⟳</button><button data-k="KeyA" aria-label="Step left">◀</button><button data-k="KeyS" aria-label="Walk backward">▼</button><button data-k="KeyD" aria-label="Step right">▶</button></div><div class="grounded"><button id="action" disabled>Get closer</button><div class="keyhint">E to interact</div><button id="flash" aria-pressed="true" style="font-size:12px;padding:6px;margin-top:5px">Light on</button><button id="mouse" aria-pressed="false">Capture mouse</button><button id="radio" style="font-size:12px;padding:6px;margin:5px 0 0 3px">Radio (R)</button></div></div><span class="a11y" id="announce" aria-live="polite"></span></div>
 <div id="after-scene" hidden><p>The tower crew is leaving. Pack your tester and make for the blue service van.</p><button onclick="packGear()">Case OTDR</button></div><section id="dashboard" aria-labelledby="dash-title" hidden><div class="dashTop"><small>SERVICE VAN / CLOSEOUT TERMINAL</small><button class="dashToggle" id="wiper-toggle" title="Cycle intermittent, fast, and off">Wipers: Intermittent</button></div><h2 id="dash-title">Link B closeout</h2><div class="package"><div><strong>01 / OTDR traces</strong><p>Baseline · <span id="closeout-baseline"></span><br>Retest · <span id="closeout-retest"></span></p></div><div><strong>02 / Tower climber photos</strong><div class="photos"><figure><img id="photoWide" alt="Tower and cell site"><figcaption>Site overview</figcaption></figure><figure><img id="photoRadio" alt="Tower radio and fiber connector"><figcaption>Top radio</figcaption></figure></div></div></div><div class="dashfoot"><button id="upload">Upload closeout package</button><button id="vanReplay" hidden>Play again</button><button id="stinger" hidden>Stay for the radio</button><progress id="uploadProgress" max="100" value="0" hidden></progress><p id="uplStatus" role="status">2 traces, 2 site photos. Nothing goes online.</p></div></section><aside id="roadside" hidden><div><small>STORM SHIFT / AFTER CLOSEOUT</small><p id="roadline" role="status">A few hundred yards beyond the gate…</p></div><button id="road-return">Return to closeout</button></aside><button id="combat-prompt" hidden><kbd id="combat-key" aria-hidden="true"></kbd><span id="combat-action"></span></button><div id="stage-readout" hidden></div><div id="radio-caption" role="status" hidden><small id="radio-name"></small><span id="radio-line"></span></div><div class="panel" id="panel"><section class="card" id="card" role="dialog" aria-modal="true" aria-labelledby="modal-title"></section></div>
@@ -65,7 +69,7 @@ function open(html){keys.clear();if(document.pointerLockElement===c)document.exi
 function graph(bad){return '<svg class="graph" viewBox="0 0 330 125" role="img" aria-label="'+(bad?'Trace drops sharply at 80 meters':'No unexpected loss to 160 meters')+'"><path d="M35 18V95H312 M35 38H312 M35 64H312 M103 18V95 M172 18V95 M240 18V95 M310 18V95" stroke="#345b6d" fill="none"/><polyline points="'+(bad?'35,32 57,34 100,38 143,44 165,47 172,84 188,87 247,90 310,91':'35,32 57,34 100,37 143,41 172,44 210,47 250,52 310,56')+'" fill="none" stroke="'+(bad?'#ffb16e':'#72e3c4')+'" stroke-width="3"/>'+(bad?'<circle cx="172" cy="84" r="5" fill="#ffb16e"/>':'')+'<text x="31" y="113">0</text><text x="94" y="113">40</text><text x="163" y="113">80</text><text x="228" y="113">120</text><text x="282" y="113">160 m</text></svg>'}
 function action(){
  if(mode==="drive"){exitDriving();return;}
- if(climbControl&&mode==="service"){if(climbHeight>=9.74)platformAction();else climbHeight=Math.min(9.74,climbHeight+1.6);return;}if(mode==="pack"){packGear();return;}if(mode==="run"){boardVan();return;}if(mode!=="play"||!target)return;
+ if(climbControl&&mode==="service"){if(climbHeight>=9.74)platformAction();else climbTapTarget=Math.min(9.74,Math.max(climbTapTarget,climbHeight)+1.6);return;}if(mode==="pack"){packGear();return;}if(mode==="run"){boardVan();return;}if(mode!=="play"||!target)return;
  const t=target;blip(false);
  if(t.type==="cow"){cowFedAt=now();bonusAudio("cowMoo",.55);lineOnRadio("cowFed");collect("cow");update();return;}
  if(t.type==="van"){startDriving();return;}
@@ -90,7 +94,7 @@ function update(){
 document.addEventListener("keydown",e=>{if(climbControl&&mode==="service"){if(["KeyW","ArrowUp","KeyE"].includes(e.code))e.preventDefault();if(e.code==="KeyE"&&!e.repeat&&climbHeight>=9.74)platformAction();else if(["KeyW","ArrowUp"].includes(e.code))keys.add(e.code);return;}if(mode==="modal"&&scope&&(e.code==="KeyS"||e.code==="ArrowDown")&&!e.repeat&&scope.view!=="Setup"&&!e.target.closest?.("select,input,textarea,[contenteditable=true]")){e.preventDefault();leaveScope(true);return;}if(mode!=="play"&&!bodyReady())return;if(["KeyW","KeyA","KeyS","KeyD","ArrowLeft","ArrowRight","ArrowUp","ArrowDown","KeyE","KeyF","KeyR"].includes(e.code))e.preventDefault();if(e.code==="KeyE"&&!e.repeat)action();else if(e.code==="KeyF"&&!e.repeat)q("flash").click();else if(e.code==="KeyR"&&!e.repeat)q("radio").click();else keys.add(e.code);});document.addEventListener("keyup",e=>keys.delete(e.code));window.addEventListener("blur",()=>keys.clear());
 for(const b of document.querySelectorAll("[data-k]")){const k=b.dataset.k;b.onpointerdown=e=>{if(mode==="play"||mode==="drive"||bodyReady()||(mode==="service"&&climbControl)){e.preventDefault();b.setPointerCapture(e.pointerId);keys.add(k);}};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>keys.delete(k);}
 c.style.touchAction="none";
-function look(dx,dy){cam.yaw+=dx*.007;pitch=Math.max(-.60,Math.min(.85,pitch-dy*.006));}
+function look(dx,dy){walkTurn=0;cam.yaw+=dx*.007;pitch=Math.max(-.60,Math.min(.85,pitch-dy*.006));}
 c.onpointerdown=e=>{if((mode==="play"||bodyReady())&&document.pointerLockElement!==c){c.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY];}};
 c.onpointermove=e=>{if(drag!==null&&(mode==="play"||bodyReady())&&document.pointerLockElement!==c){look(e.clientX-drag[0],e.clientY-drag[1]);drag=[e.clientX,e.clientY];}};
 c.onpointerup=c.onpointercancel=c.onlostpointercapture=()=>drag=null;
@@ -223,6 +227,17 @@ function lineOnRadio(k){
  if(sound&&k!=="cowFed"){audible();const a=radioClips[k];if(a){a.currentTime=0;a.volume=(k==="birdWarning"||k==="lightningClear")?1:.92;a.play().catch(()=>{});}else if("speechSynthesis" in window){const u=new SpeechSynthesisUtterance(txt);u.rate=1.01;u.pitch=who==="YOU · RADIO"?1.00:.83;u.volume=.84;window.speechSynthesis.speak(u);}}
 }
 function distantStorm(strength){distantFlash=true;flashAt=performance.now();Later(()=>audible(true,strength),210);}
+let climbTapTarget=0,climbSpeed=0;
+function moveClimber(dt){
+ const held=keys.has("KeyW")||keys.has("ArrowUp");
+ const goal=held?9.74:climbTapTarget;
+ const remaining=Math.max(0,goal-climbHeight);
+ const speed=remaining>0?Math.min(3.35,Math.sqrt(26*remaining)):0;
+ climbSpeed+=(speed-climbSpeed)*(1-Math.exp(-dt*12));
+ if(!remaining){climbSpeed=0;return;}
+ climbHeight=Math.min(goal,climbHeight+climbSpeed*dt);
+ if(climbHeight===goal)climbSpeed=0;
+}
 function startClean(){
  if(crew!=="waiting"||!diagnosed||mode!=="play")return;
  crew="cleaning";serviceStarted=cleanAt=now();climbControl=false;loopPatched=false;loopPatchAt=0;climbHeight=0;cleanStep="walking";restoreView=[cam.x,cam.z,cam.yaw,pitch];mode="service";keys.clear();drag=null;if(document.pointerLockElement===c)document.exitPointerLock();
@@ -230,7 +245,7 @@ function startClean(){
  Later(()=>{if(crew==="cleaning")lineOnRadio("climbing");},4100);
  Later(()=>{if(crew==="cleaning")cleanStep="climbing";},6000);
  Later(()=>{if(crew==="cleaning")distantStorm(.24);},6700);
- Later(()=>{if(crew!=="cleaning")return;climbControl=true;keys.clear();serviceLast=0;},7150);
+ Later(()=>{if(crew!=="cleaning")return;climbControl=true;keys.clear();serviceLast=climbTapTarget=climbSpeed=0;},7150);
 }
 function platformAction(){
  if(!birdReadyAt||now()-birdReadyAt<1100)return;
@@ -281,12 +296,14 @@ function beginEnding(){
  Later(()=>{if(mode!=="ending")return;tires();q("radio-caption").hidden=false;q("radio-name").textContent="SFX";q("radio-line").textContent="Tires squeal as the rear wheels spin.";},20200);
  Later(()=>{if(mode!=="ending")return;[cam.x,cam.z,cam.yaw,pitch]=afterSceneView;packPrompt();},22300);
 }
-function resetStory(){cowFedAt=null;creekPrize=false;collectibles.clear();collectibleToast.hidden=creekPrizeCard.hidden=collectionSummary.hidden=true;birdReadyAt=birdWaveAt=0;climbControl=false;loopPatched=false;climbHeight=0;missionTimers.forEach(clearTimeout);missionTimers=[];crew="waiting";cleanAt=0;cleanStep="idle";restoreView=null;distantFlash=false;stormStrength=0;powered=false;connected=null;diagnosed=false;beforeTrace=afterTrace=null;pendingMeasure=null;endingAt=0;endingStep=0;hair=false;crewGround=false;crewAir=9.95;flashAt=0;q("radio").disabled=false;q("radio-caption").hidden=true;q("stage-readout").hidden=true;radioUntil=0;}
+function resetStory(){cowFedAt=null;boostUnlocked=boostNeedsRelease=false;boostCharge=1;boostPointer=null;collectibles.clear();collectibleToast.hidden=boostPanel.hidden=boostPrizeCard.hidden=collectionSummary.hidden=true;birdReadyAt=birdWaveAt=0;climbControl=false;loopPatched=false;climbHeight=0;missionTimers.forEach(clearTimeout);missionTimers=[];crew="waiting";cleanAt=0;cleanStep="idle";restoreView=null;distantFlash=false;stormStrength=0;powered=false;connected=null;diagnosed=false;beforeTrace=afterTrace=null;pendingMeasure=null;endingAt=0;endingStep=0;hair=false;crewGround=false;crewAir=9.95;flashAt=0;q("radio").disabled=false;q("radio-caption").hidden=true;q("stage-readout").hidden=true;radioUntil=0;}
 
 const vanHome={x:5.55,z:-5.85,yaw:0}, playerVan={...vanHome,doorX:4.36,doorZ:-5.41};
 const creekZ=swingZ, practiceRamps=[{x:-4.8,z:-18.5},{x:4.8,z:-30.5}];
 let driveFrom="play",vanAwaySince=null,vanNudge=false;
-let swingRide=null,fishCaught=0,creekPrize=false;
+let swingRide=null,fishCaught=0;
+let boostUnlocked=false,boostCharge=1,boostPointer=null,boostNeedsRelease=false;
+const vanSpeed=5.7,boostSpeed=9.7,boostUseSeconds=3,boostRefillSeconds=6;
 const collectibleNames={swing:"River Swing Charm",cow:"Hay Bale Pin",fish:"Creek Fish Badge"};
 const collectibles=new Set(),collectibleToast=document.createElement("aside");
 collectibleToast.id="collectible-toast";collectibleToast.hidden=true;collectibleToast.setAttribute("role","status");
@@ -332,11 +349,14 @@ function startDriving(){
  driveFrom=mode;mode="drive";keys.clear();drag=null;
  if(document.pointerLockElement===c)document.exitPointerLock();undoShot();
  q("dashboard").hidden=true;q("radio").disabled=true;
+ boostPanel.hidden=!boostUnlocked;
  q("step").textContent="SERVICE VAN";
  q("objective").textContent="W/S or ▲/▼ to drive. A/D or ←/→ to steer. Take the road out to the creek.";
 }
 function exitDriving(){
  if(mode!=="drive")return;
+ if(driveFrom==="play"&&!vanExit())return;
+ boostPanel.hidden=true;boostPointer=null;boostNeedsRelease=false;
  if(driveFrom!=="play"){mode=driveFrom;keys.clear();singleShot();q("dashboard").hidden=false;q("step").textContent=mode==="done"?"09 / COMPLETE":"08 / UPLOAD";q("objective").textContent=mode==="done"?"Ticket closed. No files left this game.":"Send the simulated closeout package.";return;}
  const exit=vanExit();if(!exit)return;
  cachedObjective="";keys.clear();[cam.x,,cam.z]=exit;cam.yaw=playerVan.yaw;pitch=.145;mode="play";update();
@@ -347,9 +367,24 @@ function nearVanDoor(){return vanExits().some(([x,,z])=>Math.hypot(cam.x-x,cam.z
 function driveStep(dt){
  const move=Number(keys.has("KeyW")||keys.has("ArrowUp"))-Number(keys.has("KeyS")||keys.has("ArrowDown"));
  const steer=Number(keys.has("KeyD")||keys.has("ArrowRight"))-Number(keys.has("KeyA")||keys.has("ArrowLeft"));
+ const requested=boostPointer!==null||keys.has("ShiftLeft")||keys.has("ShiftRight");
+ if(!requested)boostNeedsRelease=false;
+ const yaw=playerVan.yaw+steer*move*dt*1.6;
+ const next=speed=>[playerVan.x+Math.sin(yaw)*move*dt*speed,playerVan.z+Math.cos(yaw)*move*dt*speed];
+ let [x,z]=next(vanSpeed),boosting=false;
+ if(boostUnlocked&&move>0&&requested&&!boostNeedsRelease&&boostCharge>0){
+  const [bx,bz]=next(boostSpeed);
+  if(vanCanMove(bx,bz,yaw)){x=bx;z=bz;boosting=true;}
+ }
  if(move){
- const yaw=playerVan.yaw+steer*move*dt*1.6,x=playerVan.x+Math.sin(yaw)*move*dt*5.7,z=playerVan.z+Math.cos(yaw)*move*dt*5.7;
  if(vanCanMove(x,z,yaw)){Object.assign(playerVan,{x,z,yaw});syncVanDoor();}
+ }
+ if(boostUnlocked){
+  boostCharge=boosting?Math.max(0,boostCharge-dt/boostUseSeconds):Math.min(1,boostCharge+dt/boostRefillSeconds);
+  if(boostCharge===0)boostNeedsRelease=true;
+  boostMeter.value=boostCharge;
+  const status=boosting?"Boosting":boostCharge>=1?"Ready":"Refilling";
+  if(boostStatus.textContent!==status)boostStatus.textContent=status;
  }
  q("action").disabled=driveFrom==="play"&&!vanExit();
  q("action").textContent=driveFrom!=="play"?"Return to closeout":q("action").disabled?"Find a clear spot to park":"Park and get out";
@@ -370,15 +405,26 @@ function vanCanMove(x,z,yaw){
  });
 }
 document.addEventListener("keydown",e=>{
- if(mode!=="drive"||!["KeyW","KeyS","KeyA","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","KeyE"].includes(e.code))return;
+ if(mode!=="drive"||!["KeyW","KeyS","KeyA","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","KeyE","ShiftLeft","ShiftRight"].includes(e.code))return;
  e.preventDefault();if(e.code==="KeyE"){if(!e.repeat)exitDriving();}else keys.add(e.code);
 });
 const driveButton=document.createElement("button");
 driveButton.textContent="Drive van";driveButton.onclick=startDriving;q("upload").before(driveButton);
-const creekPrizeCard=document.createElement("p");
-creekPrizeCard.className="ot-status";creekPrizeCard.style.color="#ffdc91";creekPrizeCard.setAttribute("role","status");
-creekPrizeCard.textContent="Creekside Callout unlocked · A golden cow for your dashboard.";
-creekPrizeCard.hidden=true;q("dashboard").append(creekPrizeCard);
+const boostPrizeCard=document.createElement("p");
+boostPrizeCard.style.color="#ffdc91";boostPrizeCard.setAttribute("role","status");
+boostPrizeCard.textContent="Van boost unlocked. Hold Shift or Boost while driving forward. It refills automatically.";
+boostPrizeCard.hidden=true;q("dashboard").append(boostPrizeCard);
+const boostPanel=document.createElement("div");
+boostPanel.id="van-boost";boostPanel.hidden=true;
+boostPanel.innerHTML='<button id="van-boost-button" type="button" aria-label="Hold for van boost">Boost <small>(Shift)</small></button><progress id="van-boost-meter" max="1" value="1" aria-label="Van boost charge"></progress><span id="van-boost-status">Ready</span>';
+document.body.append(boostPanel);
+const boostButton=q("van-boost-button"),boostMeter=q("van-boost-meter"),boostStatus=q("van-boost-status");
+boostButton.onpointerdown=e=>{
+ if(mode!=="drive"||boostPointer!==null||e.button!==0)return;
+ e.preventDefault();boostPointer=e.pointerId;boostButton.setPointerCapture(e.pointerId);
+};
+boostButton.onpointerup=boostButton.onpointercancel=boostButton.onlostpointercapture=e=>{if(boostPointer===e.pointerId)boostPointer=null;};
+window.addEventListener("blur",()=>{boostPointer=null;});
 const collectionSummary=document.createElement("p");
 collectionSummary.hidden=true;q("dashboard").append(collectionSummary);
 let crewGone=false, boardFrom=null, afterSceneView=null, hookAt=0, homeView=null, hookPort="B", vanAt=0, uploadAt=0, caseReady=false, rainClip=null, contactLatched=false;
@@ -406,10 +452,10 @@ function boardVan(){
   if(mode!=="boarding")return;
   mode="van";playStormAudio(true);winterCabReset();
   for(const [id,trace] of [["closeout-baseline",beforeTrace],["closeout-retest",afterTrace]])q(id).textContent=trace?trace.loss.toFixed(2)+" dB":"—";
-  creekPrize=collectibles.size===3;creekPrizeCard.hidden=!creekPrize;
+  boostUnlocked=collectibles.size===Object.keys(collectibleNames).length;boostPrizeCard.hidden=!boostUnlocked;
   collectionSummary.hidden=!collectibles.size;collectionSummary.textContent="This callout’s collectibles: "+[...collectibles].map(id=>collectibleNames[id]).join(" · ");
   q("dashboard").hidden=false;q("step").textContent="08 / UPLOAD";q("objective").textContent="You're inside. Send the simulated closeout package.";
-  if(creekPrize)showCollectible("CREEKSIDE CALLOUT UNLOCKED","Golden Dashboard Cow");
+  if(boostUnlocked)showCollectible("CREEKSIDE CALLOUT UNLOCKED","Refillable Van Boost");
   q("upload").focus();
  },1600);
 }
@@ -956,11 +1002,6 @@ function hawkModel(flap){
 }
 function hawkTool(){const m=[],old=emission;emission=m;box(0,0,0,.037,.30,.043,[.42,.48,.52]);box(0,.267,0,.109,.051,.061,[.54,.59,.63]);box(-.041,.295,0,.031,.039,.052,[.54,.59,.63]);box(.042,.295,0,.031,.039,.052,[.54,.59,.63]);emission=old;return m;}
 const pastureBuffer=buffer(pastureModel),swingBuffer=buffer(swingMesh),fishBuffer=buffer(fishMesh);
-const creekTrophy=bonusCow(0).map((value,i)=>{
- const channel=i%10;
- return channel<3?value*.145:channel>=6&&channel<=8?[.97,.67,.22][channel-6]:value;
-});
-const creekTrophyBuffer=buffer(creekTrophy);
 function draw(ms){
  const W=c.clientWidth,H=c.clientHeight;if(!W||!H)return;const dpr=Math.min(1.55,window.devicePixelRatio||1,Math.sqrt(1600000/(W*H)));
  const w=Math.round(W*dpr),h=Math.round(H*dpr);
@@ -971,7 +1012,7 @@ function draw(ms){
    q("stage-readout").hidden=false;
    if(serviceT<9500){cam.x=-5.8;cam.z=-2.5;cam.yaw=.43;pitch=.31+.07*Math.max(0,serviceT-5900)/3600;
      q("stage-readout").textContent=serviceT<6000?"80 m event → top radio":"Tower climber is climbing to the radio";
-     if(climbControl){if(keys.has("KeyW")||keys.has("ArrowUp"))climbHeight=Math.min(9.74,climbHeight+Math.min(1.18,(ms-(serviceLast||ms))*.0038));serviceLast=ms;
+     if(climbControl){moveClimber(Math.min(.05,(ms-(serviceLast||ms))/1000));serviceLast=ms;
        if(climbHeight>=9.74&&!birdReadyAt){birdReadyAt=now();if(sound&&HAWK.hawk){const wing=new Audio(HAWK.hawk);wing.volume=.32;wing.play().catch(()=>{});}}
        const inbound=birdReadyAt&&now()-birdReadyAt<1100,waving=birdWaveAt&&now()-birdWaveAt<2750;
        q("action").disabled=!!(inbound||waving);q("action").textContent=climbHeight<9.74?"Climb ladder":inbound?"Hawk approaching":!birdWaveAt?"Wave wrench (E)":waving?"Bird banking away":"Fit test loop (E)";
@@ -984,8 +1025,9 @@ function draw(ms){
  let yaw=cam.yaw,lookPitch=pitch,o=[cam.x,eyeY,cam.z];if(mode==="ending"&&storyT<5600){o=[-6.8,1.92,-7.0];yaw=.40;lookPitch=.46;}
  if(cameraWalking()){let back=2.78;const sx=Math.cos(yaw)*.48,sz=-Math.sin(yaw)*.48;while(back>.52&&solid(cam.x-Math.sin(yaw)*back+sx,cam.z-Math.cos(yaw)*back+sz,.22))back-=.23;o=[cam.x-Math.sin(yaw)*back+sx,2.42+vanHeight(cam.x,cam.z),cam.z-Math.cos(yaw)*back+sz];lookPitch=Math.max(-.65,Math.min(.84,pitch-.22));}
  if(mode==="hookup"){const hp=port.find(p=>p.id===hookPort);yaw=-.62;lookPitch=-.22;o=[hp.x+1.76,1.61,hp.z-3.42];}
- if(mode==="service"&&climbControl){o=[-1.47,climbHeight+2.20,6.16];yaw=.35;lookPitch=-.14;
- if(climbHeight>=9.74){o=[.94,11.23,6.34];yaw=-.365;lookPitch=-.044;}
+ if(mode==="service"&&climbControl){
+ const landing=smooth((climbHeight-8.65)/1.09);
+ o=[-1.47+2.41*landing,climbHeight+2.20-.71*landing,6.16+.18*landing];yaw=.35-.715*landing;lookPitch=-.14+.096*landing;
  }
 
  const inVan=["drive","van","uploading","done"].includes(mode);
@@ -1012,7 +1054,6 @@ function draw(ms){
  }
  const vpos=vanOffset(0,0,0),openVan=mode==="boarding"?smooth((now()-vanAt)/520):0,headingVan=playerVan.yaw;
  mesh(vanBuf[0],vans[0],vpos,0,headingVan);mesh(vanBuf[1],vans[1],vanOffset(-.057*openVan,0,-1.48*openVan),0,headingVan);mesh(vanBuf[2],vans[2],vpos,0,headingVan);
- if(creekPrize)mesh(creekTrophyBuffer,creekTrophy,vanOffset(.61,1.358,1.76),0,headingVan-.35);
  const walking=Math.min(1,Math.max(0,(storyT-14200)/3650));
  const onGround=[.92,-.002,-5.24],stand=[-.42,0,8.91], high=[-.42,9.74,8.94];
  let figurePoint=crew==="waiting"?onGround:high, heading=Math.PI;
@@ -1022,14 +1063,14 @@ function draw(ms){
    heading=serviceT<4800?3.12:serviceT<5350?2.68:serviceT<6650?Math.PI:serviceT<7350?4.35:Math.PI;
  } else if(mode==="ending"){if(!crewGround)figurePoint=[-.42,crewAir,8.94];else{figurePoint=route([[11000,-.42,0,8.91],[12100,-2.30,0,7.08],[14500,-2.30,0,7.08],[15600,-.32,0,6.86],[16800,2.86,0,6.86],[17850,2.86,.43,8.17]],storyT);heading=storyT<14500?0:storyT<16800?4.71:Math.PI;}}
  const aboard=storyT>17850,frame=Math.floor(ms/190)%4, pose=hair&&walking<.94?(crewGround?2:Math.floor(ms/420)%2+3):(crew==="cleaning"||crew==="descending"?Math.floor(ms/370)%2:1);
- if(cameraWalking()){const poseP=(keys.has("KeyW")||keys.has("KeyA")||keys.has("KeyS")||keys.has("KeyD")||keys.has("ArrowUp")||keys.has("ArrowDown"))?frame:0;mesh(rigBuf[poseP],rig[poseP],[cam.x,0,cam.z],0,cam.yaw+Math.PI);}
+ if(cameraWalking()){const poseP=walkSpeed>.12?frame:0;mesh(rigBuf[poseP],rig[poseP],[cam.x,vanHeight(cam.x,cam.z),cam.z],0,cam.yaw+Math.PI);}
  if(mode==="boarding"&&now()-vanAt<1160){const t=now()-vanAt,side=(boardFrom[0]-playerVan.x)*Math.cos(playerVan.yaw)-(boardFrom[2]-playerVan.z)*Math.sin(playerVan.yaw)>0?1:-1;const path=route([[0,...boardFrom],[510,...boardFrom],[835,...vanOffset(side*1.20,0,.47)],[1160,...vanOffset(side*.26,.51,.47)]],t);mesh(rigBuf[frame],rig[frame],path,0,playerVan.yaw+side*1.57);}
  if(mode==="hookup"){const x=port.find(p=>p.id===hookPort).x,k=Math.min(12,Math.floor(12*smooth((now()-hookAt-210)/1250)));
     mesh(rigBuf[0],rig[0],[x-.38,0,.53],0,Math.PI);
     mesh(hookBuf[k],hookGeo[k],[x,0,0]);if(k>=11&&!contactLatched){contactLatched=true;blip(true);}
  }
  const cabinSide=smooth((storyT-16900)/640)*(1-smooth((storyT-18080)/480)),otherSide=smooth((storyT-16600)/650)*(1-smooth((storyT-18330)/480));
- if(!crewGone&&!aboard){if((mode==="service"&&serviceT>7150&&serviceT<9500&&climbHeight<9.65)||(mode==="ending"&&!crewGround&&!hair))mesh(climberBuf[frame],climber[frame],figurePoint,0,heading);else if(mode==="service"&&serviceT>4200&&serviceT<7150)mesh(rigBuf[frame],rig[frame],figurePoint,0,heading);else if(mode==="service"&&climbControl&&birdWaveAt&&now()-birdWaveAt<2150){const t=now()-birdWaveAt,envelope=Math.min(1,t/250,(2150-t)/420),n=Math.round(7+7*Math.sin(t*.0081)*Math.max(0,envelope));mesh(waveBuf[n],waveData[n],figurePoint,0,-.24);}
+ if(!crewGone&&!aboard){if((mode==="service"&&climbControl&&climbHeight<9.65)||(mode==="ending"&&!crewGround&&!hair)){const rung=climbControl?Math.floor(climbHeight/.32)%4:frame;mesh(climberBuf[rung],climber[rung],figurePoint,0,heading);}else if(mode==="service"&&serviceT>4200&&serviceT<7150)mesh(rigBuf[frame],rig[frame],figurePoint,0,heading);else if(mode==="service"&&climbControl&&birdWaveAt&&now()-birdWaveAt<2150){const t=now()-birdWaveAt,envelope=Math.min(1,t/250,(2150-t)/420),n=Math.round(7+7*Math.sin(t*.0081)*Math.max(0,envelope));mesh(waveBuf[n],waveData[n],figurePoint,0,-.24);}
  else mesh(actorBuffers[pose],actors[pose],figurePoint,0,mode==="service"&&serviceT>=9500?0:heading);}
  if(mode==="service"&&climbControl&&birdReadyAt&&(!birdWaveAt||now()-birdWaveAt<2700)){
    const b=smooth((now()-birdReadyAt)/1150),v=birdWaveAt?smooth((now()-birdWaveAt-380)/2200):0;
@@ -1084,20 +1125,44 @@ function refreshLargePrompt(){
  if(button){largePrompt.dataset.for=button.id;q("combat-key").textContent=key;q("combat-action").textContent=label;largePrompt.setAttribute("aria-label",label+" ("+key+")");}
 }
 
+let walkVX=0,walkVZ=0,walkTurn=0,walkSpeed=0;
+function resetWalk(){walkVX=walkVZ=walkTurn=walkSpeed=0;}
+window.addEventListener("blur",resetWalk);
+function walkStep(dt){
+ if(dt<=0)return;
+ const turn=Number(keys.has("ArrowRight"))-Number(keys.has("ArrowLeft"));
+ walkTurn+=(turn*1.85-walkTurn)*(1-Math.exp(-dt*(turn?15:28)));
+ cam.yaw+=walkTurn*dt;
+ const forward=Number(keys.has("KeyW")||keys.has("ArrowUp"))-Number(keys.has("KeyS")||keys.has("ArrowDown"));
+ const strafe=Number(keys.has("KeyD"))-Number(keys.has("KeyA"));
+ const scale=3.8/Math.max(1,Math.hypot(forward,strafe));
+ const sin=Math.sin(cam.yaw),cos=Math.cos(cam.yaw),response=1-Math.exp(-dt*(forward||strafe?17:28));
+ walkVX+=((sin*forward+cos*strafe)*scale-walkVX)*response;
+ walkVZ+=((cos*forward-sin*strafe)*scale-walkVZ)*response;
+ if(Math.abs(walkVX)<.015)walkVX=0;
+ if(Math.abs(walkVZ)<.015)walkVZ=0;
+ const startX=cam.x,startZ=cam.z;
+ const slices=Math.max(1,Math.ceil(Math.hypot(walkVX,walkVZ)*dt/.08));
+ for(let i=0;i<slices;i++){
+  const x=cam.x+walkVX*dt/slices,z=cam.z+walkVZ*dt/slices;
+  if(!solid(x,cam.z))cam.x=x;else walkVX=0;
+  if(!solid(cam.x,z))cam.z=z;else walkVZ=0;
+ }
+ walkSpeed=Math.hypot(cam.x-startX,cam.z-startZ)/dt;
+}
 function step(ms){
  const dt=Math.min(.05,(ms-last)/1000)||0;last=ms;
  if(mode==="drive")driveStep(dt);
+ else if(boostUnlocked)boostCharge=Math.min(1,boostCharge+dt/boostRefillSeconds);
  checkVanRadio();
  if(swingRide&&now()-swingRide.started>=3200){
   cam.x=swingX;cam.z=swingZ-swingRide.side*2.7;cam.yaw=swingRide.side>0?Math.PI:0;pitch=.12;
   swingRide=null;mode="play";cachedObjective="";update();collect("swing");
  }
  if(mode==="play"||mode==="run"){
- if(keys.has("ArrowLeft"))cam.yaw-=dt*1.66;if(keys.has("ArrowRight"))cam.yaw+=dt*1.66;
- let f=(keys.has("KeyW")||keys.has("ArrowUp")?1:0)-(keys.has("KeyS")||keys.has("ArrowDown")?1:0),s=(keys.has("KeyD")?1:0)-(keys.has("KeyA")?1:0);
- if(f||s){const n=Math.hypot(f,s),k=dt*3.8/n,a=cam.yaw;const xn=Math.max(-8.6,Math.min(8.6,cam.x+k*(Math.sin(a)*f+Math.cos(a)*s))),zn=Math.max(-35,Math.min(12.7,cam.z+k*(Math.cos(a)*f-Math.sin(a)*s)));const clear=(x,z)=>!solid(x,z);if(clear(xn,cam.z))cam.x=xn;if(clear(cam.x,zn))cam.z=zn;}
- if(mode==="run"){const near=nearVanDoor();q("action").disabled=!near;q("action").textContent=near?"Open van door":"Find service van";}else update();
- }
+  walkStep(dt);
+  if(mode==="run"){const near=nearVanDoor();q("action").disabled=!near;q("action").textContent=near?"Open van door":"Find service van";}else update();
+ }else resetWalk();
  if(mode==="ending"){q("action").disabled=true;q("action").textContent="Cutscene";q("step").textContent="05 / CLEAR SITE";q("objective").textContent=crewGround?"Link stable. Tower climber is safely on the ground.":hair?"The tower climber is unharmed and descending.":"Post-checks passed. The tower climber is cleared to descend.";}if(mode==="uploading")q("uploadProgress").value=Math.min(99,100*(now()-uploadAt)/4300);draw(ms);refreshLargePrompt();requestAnimationFrame(step);
 }
 q("clock").textContent="UNTIMED";home();requestAnimationFrame(step);

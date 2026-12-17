@@ -6,13 +6,13 @@ Troubleshoot a fiber link in your browser. Find Link B, capture a baseline, and 
 
 ## Controls
 
-- **Keyboard:** WASD to move, arrow keys to look, E to interact, F for the flashlight, and R to radio the tower climber. Hold W or ↑ to climb when prompted.
+- **Keyboard:** WASD to move, ←/→ to turn, E to interact, F for the flashlight, and R to radio the tower climber. Hold W or ↑ to climb, or tap **Climb ladder** to advance a few rungs. Let go to hold your position.
 - **Mouse:** Drag to look, or click **Capture mouse** for free-look. Press Esc to release the mouse.
 - **Touch:** Hold the on-screen movement buttons, drag to look, and tap the action buttons to interact or climb.
 
 Between mission actions, you can get into the service van. Use W/S or ↑/↓ to drive, A/D or ←/→ to steer (the movement pad also works), and E to park and get out. Try the ramps, cross the river on the rope swing, or use the pole on the creekside table to catch and release fish. Feeding the cow by the fence is optional too.
 
-Each side activity unlocks one collectible with a pop-up: the River Swing Charm, Hay Bale Pin, or Creek Fish Badge. Find all three in one callout to earn a golden cow for the dashboard when you return to the van for closeout. You can upload the results without earning it.
+Each side activity unlocks one collectible with a pop-up: the River Swing Charm, Hay Bale Pin, or Creek Fish Badge. Collect all three different items in one callout to unlock the refillable van boost at closeout. Hold **Shift** or the on-screen **Boost** button while driving forward. The charge refills automatically when you're not boosting. You can upload the results and drive normally without earning it.
 
 The second cleaning pass depicts a wet/dry clean on a compatible removable plug. The [Cisco fiber-cleaning guide](https://www.cisco.com/c/en/us/support/docs/optical/synchronous-digital-hierarchy-sdh/51834-cleanfiber2.html) specifies 99% isopropyl alcohol and a lint-free wipe for this method; it does not recommend wet cleaning bulkheads or receptacles.
 
