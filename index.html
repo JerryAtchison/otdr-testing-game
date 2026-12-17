@@ -53,6 +53,7 @@
 "use strict";
 const c=document.getElementById("world"),overlay=document.getElementById("overlay"),q=id=>document.getElementById(id);
 const keys=new Set(),cam={x:0,z:-8,yaw:0},port=[{id:"A",x:-3.8,z:2,c:"#56c6de"},{id:"B",x:0,z:2,c:"#ffbd69"},{id:"C",x:3.8,z:2,c:"#a38ce9"}];
+const cabinets=new Map();
 const hayPoint={type:"cow",x:-7.28,z:11.6,name:"Feed cow some hay"};
 const swingX=6.3,swingZ=-25,swingBanks=[1,-1].map(side=>({type:"swing",x:swingX,z:swingZ+side*2.7,side,name:"Ride rope swing"}));
 const fishingSpot={type:"fish",x:-5.5,z:-22.3,name:"Use fishing pole"};
@@ -78,6 +79,11 @@ function action(){
  if(t.type==="van"){startDriving();return;}
  if(t.type==="swing"){startSwing(t.side);return;}
  if(t.type==="fish"){startFishing();return;}
+ if(t.type==="test"){
+  const cabinet=cabinets.get(t.id);
+  if(!cabinet){cabinets.set(t.id,{openedAt:null});update();return;}
+  if(cabinet.openedAt===null){cabinet.openedAt=now();update();return;}
+ }
  if(t.type==="tool"){tool=true;update();return;}
  if(!tool){open('<small>Equipment needed</small><h2 id="modal-title">Grab the OTDR</h2><p>Look for the yellow case by the entrance.</p>');return;}
  if(t.type==="test"){openScope(t);return;}
@@ -92,7 +98,9 @@ function update(){
  for(const t of points){if((t.type==="tool"&&tool)||(t.type==="cow"&&cowFedAt!==null))continue;let k=Math.hypot(t.x-cam.x,t.z-cam.z);if(k<d){target=t;d=k;}}
  if(nearVanDoor())target={type:"van",name:"Drive service van"};
  const radioAction=crew==="reportDirty"?"Report dirty retest":crew==="reportClear"?"Clear climber to descend":diagnosed&&crew==="waiting"?"Radio the tower climber":"";
- q("radio").disabled=!radioAction;q("radio").textContent=radioAction?radioAction+" (R)":"Radio (R)";q("action").disabled=!target;q("action").textContent=target?target.name:"Get closer";
+ const cabinet=target?.type==="test"?cabinets.get(target.id):null;
+ const actionLabel=target?.type==="test"?!cabinet?"Unlock Link "+target.id+" cabinet":cabinet.openedAt===null?"Open Link "+target.id+" cabinet":"Test link "+target.id:target?.name;
+ q("radio").disabled=!radioAction;q("radio").textContent=radioAction?radioAction+" (R)":"Radio (R)";q("action").disabled=!target;q("action").textContent=actionLabel||"Get closer";
 }
 document.addEventListener("keydown",e=>{if(climbControl&&mode==="service"){if(["KeyW","ArrowUp","KeyE"].includes(e.code))e.preventDefault();if(e.code==="KeyE"&&!e.repeat&&climbHeight>=9.74)platformAction();else if(["KeyW","ArrowUp"].includes(e.code))keys.add(e.code);return;}if(mode==="modal"&&scope&&(e.code==="KeyS"||e.code==="ArrowDown")&&!e.repeat&&scope.view!=="Setup"&&!e.target.closest?.("select,input,textarea,[contenteditable=true]")){e.preventDefault();leaveScope(true);return;}if(mode!=="play"&&!bodyReady())return;if(["KeyW","KeyA","KeyS","KeyD","ArrowLeft","ArrowRight","ArrowUp","ArrowDown","KeyE","KeyF","KeyR"].includes(e.code))e.preventDefault();if(e.code==="KeyE"&&!e.repeat)action();else if(e.code==="KeyF"&&!e.repeat)q("flash").click();else if(e.code==="KeyR"&&!e.repeat)q("radio").click();else keys.add(e.code);});document.addEventListener("keyup",e=>keys.delete(e.code));window.addEventListener("blur",()=>keys.clear());
 for(const b of document.querySelectorAll("[data-k]")){const k=b.dataset.k;b.onpointerdown=e=>{if(mode==="play"||mode==="drive"||bodyReady()||(mode==="service"&&climbControl)){e.preventDefault();b.setPointerCapture(e.pointerId);keys.add(k);}};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>keys.delete(k);}
@@ -307,7 +315,7 @@ function beginEnding(){
  Later(()=>{if(mode!=="ending")return;tires();q("radio-caption").hidden=false;q("radio-name").textContent="SFX";q("radio-line").textContent="Tires squeal as the rear wheels spin.";},20200);
  Later(()=>{if(mode!=="ending")return;[cam.x,cam.z,cam.yaw,pitch]=afterSceneView;packPrompt();},22300);
 }
-function resetStory(){missionPausedAt=null;missionPauseTotal=0;driveReturn=null;scopeTimer=0;cowFedAt=null;boostUnlocked=boostNeedsRelease=false;boostCharge=1;boostPointer=null;collectibles.clear();collectibleToast.hidden=boostPanel.hidden=boostPrizeCard.hidden=collectionSummary.hidden=true;birdReadyAt=birdWaveAt=0;climbControl=false;loopPatched=false;climbHeight=0;missionTimers.clear();crew="waiting";cleanAt=0;cleanStep="idle";restoreView=null;distantFlash=false;stormStrength=0;powered=false;connected=null;diagnosed=false;beforeTrace=afterTrace=null;pendingMeasure=null;endingAt=0;endingStep=0;hair=false;crewGround=false;crewAir=9.95;flashAt=0;q("radio").disabled=false;q("radio-caption").hidden=true;q("stage-readout").hidden=true;radioUntil=0;}
+function resetStory(){cabinets.clear();missionPausedAt=null;missionPauseTotal=0;driveReturn=null;scopeTimer=0;cowFedAt=null;boostUnlocked=boostNeedsRelease=false;boostCharge=1;boostPointer=null;collectibles.clear();collectibleToast.hidden=boostPanel.hidden=boostPrizeCard.hidden=collectionSummary.hidden=true;birdReadyAt=birdWaveAt=0;climbControl=false;loopPatched=false;climbHeight=0;missionTimers.clear();crew="waiting";cleanAt=0;cleanStep="idle";restoreView=null;distantFlash=false;stormStrength=0;powered=false;connected=null;diagnosed=false;beforeTrace=afterTrace=null;pendingMeasure=null;endingAt=0;endingStep=0;hair=false;crewGround=false;crewAir=9.95;flashAt=0;q("radio").disabled=false;q("radio-caption").hidden=true;q("stage-readout").hidden=true;radioUntil=0;}
 
 const vanHome={x:5.55,z:-5.85,yaw:0}, playerVan={...vanHome,doorX:4.36,doorZ:-5.41};
 const creekZ=swingZ, practiceRamps=[{x:-4.8,z:-18.5},{x:4.8,z:-30.5}];
@@ -609,7 +617,7 @@ function wipeGlass(ms,corners,ctx){
 
 function titleCardLines(){
  if(!tool)return ["Pick up the yellow OTDR case near the entrance.","01 / GEAR"];
- if(!diagnosed)return ["Find cabinet B and take a baseline trace.","02 / BASELINE"];
+ if(!diagnosed)return ["Find Link B, unlock and open the cabinet, then take a baseline trace.","02 / BASELINE"];
  if(crew==="waiting")return ["80 m matches the top radio. Radio the tower climber.","03 / RADIO"];
  if(crew==="retestFirst")return ["Retest Link B. The tower climber is waiting at the radio.","05 / FIRST RETEST"];
  if(crew==="reportDirty")return ["Still dirty. Radio the tower climber with the result.","05 / REPORT"];
@@ -890,19 +898,56 @@ for(const [y,r] of [[10.7,2.14],[12.68,2.48]])for(let i=0;i<3;i++){const angle=i
 cyl(0,14.42,11,.18,.11,[1,.12,.10],4);
 beam([-.25,.2,10.87],[-.25,14.4,10.87],.032,dark);beam([.13,.2,10.87],[.13,14.4,10.87],.032,dark);
 for(let y=.3;y<14.3;y+=.32)beam([-.25,y,10.87],[.13,y,10.87],.025,steel);
+// Inspired by the open Bellevue and Brook Hollow ground racks; original geometry.
+const cabinetDoor=[];
+emission=cabinetDoor;
+box(.604,.22,0,1.208,1.90,.064,[.29,.37,.42]);
+box(.604,.28,-.04,1.14,1.79,.019,[.36,.44,.49]);
+for(const side of [.032,1.168])box(side,.24,.046,.048,1.86,.041,dark);
+box(1.025,.94,-.061,.103,.257,.056,dark);
+box(1.025,.992,-.099,.039,.118,.043,[.64,.69,.70]);
+box(.66,1.71,-.064,.42,.122,.018,[.78,.65,.38]);
+for(let y=.46;y<.69;y+=.032)box(.60,y,-.066,.75,.012,.02,rubber);
+emission=geom;
 for(const p of port){const x=p.x,z=p.z;
- box(x,0,z,1.85,.105,1.25,concrete,.52);box(x,.105,z,1.43,2.05,.94,steel);box(x,2.14,z,1.54,.114,1.06,[.45,.54,.59]);box(x,.27,z-.481,1.27,1.78,.043,[.26,.35,.41]);box(x,.18,z-.485,1.35,.12,.035,rubber);
- for(let s of [-1,1]){box(x+s*.59,.59,z-.506,.033,1.26,.018,dark);for(let y of [.43,1.86])box(x+s*.56,y,z-.52,.12,.075,.055,dark);}
- box(x+.43,.91,z-.523,.076,.26,.075,[.62,.66,.63]);box(x+.454,.99,z-.563,.032,.039,.015,rubber);
- box(x,1.48,z-.52,.95,.32,.045,rubber);box(x,1.55,z-.548,.72,.155,.015,[.04,.13,.11]);
- for(let s of [-1,0,1])box(x+s*.15,1.604,z-.560,.040,.038,.018,s===0&&p.id==="B"?[1.,.23,.055]:[.25,.91,.62],3);
- for(const u of [-.50,.50])for(const y of [.42,1.38,1.90])box(x+u,y,z-.518,.031,.032,.02,[.62,.66,.63]);
- box(x,1.91,z-.516,.80,.095,.023,[.17,.23,.26]);
- box(x-.27,1.95,z-.534,.20,.021,.014,p.id==="B"?[.80,.43,.20]:[.47,.66,.57]);
- for(let i=0;i<5;i++)box(x+.09+i*.049,1.938,z-.534,.018,.042,.012,[.44,.55,.57]);
- box(x,.49,z-.525,.88,.28,.025,dark);
- for(let y=.515;y<.75;y+=.0285)box(x,y,z-.544,.79,.011,.009,rubber);
- box(x-.41,1.17,z-.522,.21,.18,.016,gold);box(x-.34,1.195,z-.533,.04,.042,.006,rubber);
+ box(x,0,z,1.83,.105,1.23,concrete,.52);
+ box(x,2.14,z,1.54,.114,1.06,[.45,.54,.59]);
+ box(x,.12,z+.426,1.42,2.02,.087,steel);box(x,.12,z,1.43,.107,.94,steel);
+ for(const side of [-1,1]){
+  const rail=x+side*.52;
+  box(x+side*.655,.17,z,.120,1.98,.91,steel);
+  box(x+side*.629,.21,z-.44,.071,1.89,.063,[.20,.26,.29]);
+  box(rail,.25,z-.288,.051,1.78,.081,[.47,.55,.57]);
+  for(let i=0;i<28;i++)box(rail,.30+i*.061,z-.332,.018,.016,.009,black);
+ }
+ const panel=(height,h,depth,color)=>box(x,height,z+depth-.10,.98,h,.43,color);
+ panel(1.75,.28,.13,[.57,.62,.58]);
+ panel(1.50,.172,.12,[.47,.52,.52]);
+ panel(1.25,.175,.12,[.15,.22,.25]);
+ panel(.91,.17,.12,[.31,.36,.38]);
+ for(const y of [.39,.59])panel(y,.17,.13,[.43,.48,.48]);
+ for(const y of [1.315,1.568,1.84]){
+  box(x,y,z-.214,.74,.075,.026,dark);
+  for(let i=0;i<17;i++)box(x-.35+i*.043,y+.014,z-.231,.011,.043,.013,[.49,.55,.54]);
+ }
+ for(let i=0;i<7;i++){
+  const px=x-.32+i*.106;
+  box(px,.974,z-.218,.067,.058,.043,dark);
+  box(px,.982,z-.253,.042,.036,.046,i<5?[.23,.53,.73]:[.23,.63,.40]);
+  box(px,1.034,z-.223,.051,.014,.026,ecru);
+  box(px,1.198,z-.212,.027,.022,.021,p.id==="B"&&i===3?[.96,.28,.072]:[.29,.82,.47],3);
+  const side=i<4?-1:1,boot=z-.288;
+  let prev=[px,1.003,boot];
+  for(let j=1;j<=12;j++){
+   const t=j/12,next=[px+(x+side*.47-px)*t,1.003-(.23+(i%4)*.047)*Math.sin(t*2.04),boot-.094*Math.sin(t*Math.PI)];
+   beam(prev,next,.017,i<5?[.97,.64,.12]:[.30,.74,.62]);prev=next;
+  }
+ }
+ for(const side of [-1,1]){
+  beam([x+side*.47,.421,z-.23],[x+side*.47,1.47,z-.245],.034,rubber);
+  for(const yy of [.40,.79,1.42,1.82])box(x+side*.50,yy,z-.345,.042,.019,.016,[.62,.69,.70]);
+ }
+ box(x-.27,1.924,z-.205,.235,.047,.016,gold);
  tag(x,2.35,z-.38,"LINK "+p.id,p.c);
  for(let i=0;i<2;i++){beam([x+.15+i*.14,.14,z+.46],[x+.15+i*.14,.17,z+1.1],.07,dark);beam([x+.15+i*.14,.17,z+1.10],[x+.15+i*.14,.058,z+1.23],.077,rubber);}
 }
@@ -1201,7 +1246,7 @@ function hawkModel(flap){
 }
 function hawkTool(){const m=[],old=emission;emission=m;box(0,0,0,.037,.30,.043,[.42,.48,.52]);box(0,.267,0,.109,.051,.061,[.54,.59,.63]);box(-.041,.295,0,.031,.039,.052,[.54,.59,.63]);box(.042,.295,0,.031,.039,.052,[.54,.59,.63]);emission=old;return m;}
 const pastureGrazing=Array.from({length:9},(_,i)=>bonusCow(0,-i*.104)),pastureGrazingBuffers=pastureGrazing.map(buffer);
-const swingBuffer=buffer(swingMesh),fishBuffer=buffer(fishMesh),fireflyBuffer=buffer(fireflyMesh);
+const swingBuffer=buffer(swingMesh),fishBuffer=buffer(fishMesh),fireflyBuffer=buffer(fireflyMesh),cabinetDoorBuffer=buffer(cabinetDoor);
 function draw(ms){
  const W=c.clientWidth,H=c.clientHeight;if(!W||!H)return;const dpr=Math.min(1.55,window.devicePixelRatio||1,Math.sqrt(1600000/(W*H)));
  const w=Math.round(W*dpr),h=Math.round(H*dpr);
@@ -1246,6 +1291,10 @@ function draw(ms){
  web.uniformMatrix4fv(su.uView,false,matrix(f,r,u,o,tx,ty));web.uniform3fv(su.eye,o);web.uniform3fv(su.forward,[f[0],f[1]-.10,f[2]]);web.uniform1f(su.bonusMode,inVan?2:mode==="road"?1:0);web.uniform1f(su.lit,lamp?(mode==="service"&&(climbHeight>=9.74||loopPatched)?.38:mode==="hookup"?.46:inVan?.055:mode==="road"?.045:1):0);web.uniform1f(su.time,ms*.001);
  web.uniform1f(su.ambientTime,ambient);web.uniform1f(su.storm,flash);web.uniform1f(su.cleaned,["clear","reportClear","release","descending"].includes(crew)?1:0);function mesh(b,data,at=[0,0,0],spin=0,heading=0){web.uniform3fv(su.uOffset,at);web.uniform1f(su.uSpin,spin);web.uniform1f(su.uHeading,heading);web.bindBuffer(web.ARRAY_BUFFER,b);sa.forEach((i,j)=>{web.enableVertexAttribArray(i);web.vertexAttribPointer(i,j===3?1:3,web.FLOAT,false,40,j*12);});web.drawArrays(web.TRIANGLES,0,data.length/10);}
  mesh(siteBuf,geom);if(!tool)mesh(kitBuf,kit);
+ for(const p of port){
+  const openedAt=cabinets.get(p.id)?.openedAt,open=openedAt==null?0:smooth((now()-openedAt)/380);
+  mesh(cabinetDoorBuffer,cabinetDoor,[p.x-.604,0,p.z-.483],0,open*1.93);
+ }
  const feedAge=cowFedAt===null?0:(now()-cowFedAt)/1000;
  const feeding=smooth(feedAge/1.7),grazing=cowFedAt===null?0:smooth((feedAge-1.7)/.63);
  const nibble=smooth((feedAge-2.33)/.5)*(1-smooth((feedAge-6)/.55));

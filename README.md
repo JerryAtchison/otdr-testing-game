@@ -4,6 +4,8 @@
 
 Troubleshoot a fiber link in your browser. Find Link B, capture a baseline, and work with the tower climber through two cleaning passes. Radio the final passing result before the climber descends. The mission and side activities have no time limit.
 
+At a cabinet, interact to **unlock** it with your site key, then **open** it and connect your tester. The equipment racks and fiber routing are modeled after the Bellevue and Brook Hollow ground cabinet photos.
+
 ## Controls
 
 - **Keyboard:** WASD to move, ←/→ to turn, E to interact, F for the flashlight, and R to radio the tower climber. Hold W or ↑ to climb, or tap **Climb ladder** to advance a few rungs. Let go to hold your position.
