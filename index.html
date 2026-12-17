@@ -126,7 +126,7 @@ function blip(good){if(!sound||!audio)return;for(let i=0;i<(good?3:1);i++){let o
 q("sound").onclick=()=>{sound=!sound;if(sound){try{audio??=new AudioContext();audio.resume();ensureDriveAudio();blip(true);}catch{sound=false;}}if(!sound){muteBonus();stopDriveAudio();}if(rainClip){if(sound&&mode!=="road")rainClip.play().catch(()=>{});else rainClip.pause();}if(belt){if(sound){belt.play().catch(()=>{});}else{belt.pause();for(const a of Object.values(radioClips))a.pause();}}q("sound").textContent=sound?"Sound on":"Sound off";q("sound").setAttribute("aria-pressed",String(sound));};
 function modal(html){q("card").innerHTML=html;q("panel").hidden=false;requestAnimationFrame(()=>q("card").querySelector("button")?.focus());}
 function close(){q("panel").hidden=true;}
-let firstStart=true;function start(){resetStory();winterCabReset();undoShot();crewGone=false;boardFrom=null;uploadAt=0;caseReady=false;contactLatched=false;userPhotos.length=0;if(rainClip)rainClip.pause();q("after-scene").hidden=true;q("dashboard").hidden=true;q("upload").disabled=false;q("upload").hidden=false;q("vanReplay").hidden=true;q("uploadProgress").hidden=true;q("uplStatus").textContent="2 traces, 2 site photos. Nothing goes online.";if(firstStart){firstStart=false;if(!sound)q("sound").click();}tool=repaired=known=false;tests.clear();cam.x=0;cam.z=-8;cam.yaw=0;pitch=.145;keys.clear();cachedObjective="";mode="play";Object.assign(playerVan,vanHome);syncVanDoor();vanAwaySince=null;vanNudge=false;swingRide=null;fishCaught=0;q("clock").textContent="UNTIMED";if(!belt&&CLIMB.beltRock){belt=new Audio(CLIMB.beltRock);belt.loop=true;belt.volume=.20;}if(sound&&belt)belt.play().catch(()=>{});close();update();}
+let firstStart=true;function start(){resetStory();winterCabReset();undoShot();crewGone=false;boardFrom=null;uploadAt=0;caseReady=false;contactLatched=false;userPhotos.length=0;if(rainClip)rainClip.pause();q("after-scene").hidden=true;q("dashboard").hidden=true;q("upload").disabled=false;q("upload").hidden=false;q("vanReplay").hidden=true;q("uploadProgress").hidden=true;q("uplStatus").textContent="2 traces, 2 site photos. Nothing goes online.";if(firstStart){firstStart=false;if(!sound)q("sound").click();}tool=repaired=known=false;tests.clear();cam.x=0;cam.z=-8;cam.yaw=0;pitch=.145;keys.clear();cachedObjective="";mode="play";Object.assign(playerVan,vanHome);syncVanDoor();vanAwaySince=null;vanNudge=false;vanLeavingLastAt=0;vanLeavingArmed=true;swingRide=null;fishCaught=0;q("clock").textContent="UNTIMED";if(!belt&&CLIMB.beltRock){belt=new Audio(CLIMB.beltRock);belt.loop=true;belt.volume=.20;}if(sound&&belt)belt.play().catch(()=>{});close();update();}
 function home(){modal('<small>Verizon Site VZW-GA-104 • Storm shift • Untimed story mission</small><h2 id="modal-title">OTDR Testing Game</h2><p>Weak receive light on Link B. Grab the OTDR, find the right cabinet and take a baseline. Your tower climber is waiting for your call.</p><p><strong>Keyboard:</strong> WASD to move, arrows or drag to look, E to interact, R for radio, F for flashlight. <strong>Touch:</strong> hold the on-screen buttons or drag the view, then tap the action.</p><p>Retest after each cleaning pass and radio the result. The climber stays up until you clear him to descend. To drive, walk up to the van and press E (V/C switches camera, Space handbrakes).</p><p>Fictional stunt, not tower safety practice. Includes lightning and thunder.</p><footer><button id="begin">Play Game</button></footer>');q("begin").onclick=start;}
 function open(html){keys.clear();drag=null;mode="modal";modal(html+'<footer><button id="back">Back to site</button></footer>');q("back").onclick=()=>{mode="play";close();update();};}
 function graph(bad){return '<svg class="graph" viewBox="0 0 330 125" role="img" aria-label="'+(bad?'Trace drops sharply at 262 feet':'No unexpected loss to 525 feet')+'"><path d="M35 18V95H312 M35 38H312 M35 64H312 M103 18V95 M172 18V95 M240 18V95 M310 18V95" stroke="#345b6d" fill="none"/><polyline points="'+(bad?'35,32 57,34 100,38 143,44 165,47 172,84 188,87 247,90 310,91':'35,32 57,34 100,37 143,41 172,44 210,47 250,52 310,56')+'" fill="none" stroke="'+(bad?'#ffb16e':'#72e3c4')+'" stroke-width="3"/>'+(bad?'<circle cx="172" cy="84" r="5" fill="#ffb16e"/>':'')+'<text x="31" y="113">0</text><text x="91" y="113">131</text><text x="160" y="113">262</text><text x="224" y="113">394</text><text x="276" y="113">525 ft</text></svg>'}
@@ -432,7 +432,7 @@ function resetStory(){cameraZoom=1;cabinets.clear();scopeTimer=0;cowFedAt=null;b
 
 const vanHome={x:5.55,z:-5.85,yaw:0}, playerVan={...vanHome,doorX:4.36,doorZ:-5.41};
 const creekZ=swingZ, practiceRamps=[];
-let driveFrom="play",vanAwaySince=null,vanNudge=false;
+let driveFrom="play",vanAwaySince=null,vanNudge=false,vanLeavingLastAt=0,vanLeavingArmed=true;
 let swingRide=null,fishCaught=0;
 let boostUnlocked=false,boostCharge=1,boostPointer=null,boostNeedsRelease=false;
 const vanSpeed=7.6,reverseSpeed=3.8,boostSpeed=12.4,boostUseSeconds=7.6,boostRefillSeconds=3.8;
@@ -1042,12 +1042,21 @@ function driveStep(dt){
  q("action").textContent=driveFrom!=="play"?"Park at closeout":q("action").disabled?"Find a clear spot to park":"Park and get out";
 }
 function checkVanRadio(){
+ if(raceState!=="idle")return;
  const exploring=mode==="drive"&&driveFrom==="play";
  if(!exploring&&mode!=="play")return;
- const z=exploring?playerVan.z:cam.z;
- if(z> -11){vanAwaySince=null;vanNudge=false;return;}
- if(exploring&&z< -12&&vanAwaySince===null){vanAwaySince=Date.now();lineOnRadio("vanLeaving");}
- else if(vanAwaySince!==null&&!vanNudge&&Date.now()-vanAwaySince>=9000){vanNudge=true;lineOnRadio("vanWaiting");}
+ const x=exploring?playerVan.x:cam.x,z=exploring?playerVan.z:cam.z;
+ if(exploring&&isOnOval(x,z))return;
+ if(z> -7&&Math.hypot(x,z)<15){vanAwaySince=null;vanNudge=false;vanLeavingArmed=true;return;}
+ if(exploring&&z< -12&&vanAwaySince===null){
+  vanAwaySince=Date.now();
+  if(vanLeavingArmed&&now()-vanLeavingLastAt>=60000&&now()>radioUntil+1500){
+   vanLeavingArmed=false;vanLeavingLastAt=now();lineOnRadio("vanLeaving");
+  }
+ }
+ else if(vanAwaySince!==null&&!vanNudge&&Date.now()-vanAwaySince>=25000&&now()>radioUntil+2500){
+  vanNudge=true;lineOnRadio("vanWaiting");
+ }
 }
 
 // === RURAL GRAVEL SPUR, 2-LAP DIRT OVAL, RIVAL DIRT BIKE & CO-PILOT ===
@@ -1087,15 +1096,15 @@ function isOnOval(x,z){
 function isOnDirt(x,z){return isOnSpur(x,z)||isOnOval(x,z);}
 let kidWannaRaceSaid=false,kidOnFootSaid=false,kidTrashLap2Said=false;
 const KID_TRASH_TALK=[
- "Ha! Even my grandma's lawnmower shifts faster than that van!",
- "Is that thing in park or are you just admiring my dust?",
- "Nice work van—does it come with a pedal mode?",
- "Too slow! I almost had time to check my texts in the turn!"
+ "My grandma shifts faster!",
+ "Eat my dust!",
+ "Nice pedal van!",
+ "Too slow!"
 ];
 const KID_LAP2_ROASTS=[
- "See ya on the next lap—need a tow rope?",
- "Hey! Speed limit's higher than that, grandpa!",
- "You're making my dirt bike look like a rocket ship!"
+ "Need a tow?",
+ "Hit the gas, grandpa!",
+ "See ya!"
 ];
 const CHAR_PORTRAITS={
  kid:{rim:"#ff6b5b",svg:`<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><rect width="48" height="48" fill="#2d161b"/><path d="M9 36c2-11 7-20 16-20 10 0 14 7 15 16l-3 7-11 2-11-2z" fill="#e03628"/><path d="M16 17c5-2 11-2 16 1l-2 4c-4-2-9-2-13-1z" fill="#f7f7f7"/><path d="M22 25h17l-2 8H21l-3-4z" fill="#131c26"/><path d="M24 27h11l-1 4H23z" fill="#3a6b8c" opacity=".6"/><path d="M17 34l9 5 9-3" fill="none" stroke="#b82319" stroke-width="2"/><path d="M35 20l9-2-2 4-7 1z" fill="#e03628"/></svg>`},
@@ -1118,7 +1127,38 @@ function embeddedAudioPlaying(){
  }catch{}
  return false;
 }
-let speakSeq=0,speakTimer=0;
+let speakSeq=0,speakTimer=0,speechActive=false,speechEndedAt=0,lastRaceLineAt=0,pendingReplyTimer=null;
+function speechBusy(){
+ try{
+  if(speakTimer||speechActive)return true;
+  if(typeof window.speechSynthesis!=="undefined"&&(window.speechSynthesis.speaking||window.speechSynthesis.pending))return true;
+ }catch{}
+ return false;
+}
+function dialogueBusy(pauseAfterMs=2200,minSpacingMs=6500){
+ if(embeddedAudioPlaying()||speechBusy())return true;
+ if(now()<radioUntil)return true;
+ if(speechEndedAt&&now()-speechEndedAt<pauseAfterMs)return true;
+ if(raceState==="racing"&&lastRaceLineAt&&now()-lastRaceLineAt<minSpacingMs)return true;
+ return false;
+}
+function cancelPendingReply(){
+ if(pendingReplyTimer){missionTimers.delete(pendingReplyTimer);pendingReplyTimer=null;}
+}
+function waitThenSay(fn,pauseMs=2200,maxWaitMs=12000,guard=null){
+ cancelPendingReply();
+ const started=now(),endTarget=radioUntil;
+ function poll(){
+  pendingReplyTimer=null;
+  if(guard&&!guard())return;
+  if(now()-started>maxWaitMs)return;
+  const ready=!embeddedAudioPlaying()&&!speechBusy()&&now()>=Math.max(endTarget,radioUntil);
+  const pauseDone=now()-(speechEndedAt||Math.max(endTarget,radioUntil))>=pauseMs;
+  if(ready&&pauseDone){fn();return;}
+  pendingReplyTimer=Later(poll,350);
+ }
+ pendingReplyTimer=Later(poll,450);
+}
 try{if(typeof window.speechSynthesis!=="undefined"){window.speechSynthesis.getVoices?.();window.speechSynthesis.addEventListener?.("voiceschanged",()=>window.speechSynthesis.getVoices?.());}}catch{}
 function pickVoiceForRole(role){
  const voices=(window.speechSynthesis.getVoices?.()||[]).filter(v=>/^en/i.test(v.lang));
@@ -1138,6 +1178,7 @@ function speakCharacter(text,role="kid"){
  if(!sound||typeof window.speechSynthesis==="undefined"||embeddedAudioPlaying())return;
  const seq=++speakSeq;
  if(speakTimer){clearTimeout(speakTimer);speakTimer=0;}
+ speechActive=false;
  try{
   if(window.speechSynthesis.paused)window.speechSynthesis.resume();
   window.speechSynthesis.cancel();
@@ -1151,8 +1192,11 @@ function speakCharacter(text,role="kid"){
    const prof=role==="kid"?{pitch:1.18,rate:1.03,vol:0.86}:role==="ground"?{pitch:0.90,rate:0.96,vol:0.80}:{pitch:1.04,rate:0.98,vol:0.80};
    u.pitch=prof.pitch;u.rate=prof.rate;u.volume=prof.vol;
    const v=pickVoiceForRole(role);if(v)u.voice=v;
+   speechActive=true;
+   u.onend=()=>{if(seq===speakSeq){speechActive=false;speechEndedAt=now();}};
+   u.onerror=()=>{if(seq===speakSeq){speechActive=false;speechEndedAt=now();}};
    window.speechSynthesis.speak(u);
-  }catch{}
+  }catch{speechActive=false;speechEndedAt=now();}
  },45);
 }
 function speakLine(text){speakCharacter(text,"kid");}
@@ -1164,72 +1208,76 @@ function showRaceBanner(main,sub="",ms=1400){
  b.innerHTML=main+(sub?'<small>'+sub+'</small>':'');b.hidden=false;
  if(ms>0){const tag=Math.random();b.dataset.tag=String(tag);Later(()=>{if(b.dataset.tag===String(tag))b.hidden=true;},ms);}
 }
-function coPilotSay(line,ms=3800,speak=true){
- const cEl=q("radio-caption");if(!cEl)return;
+function coPilotSay(line,ms=4400,speak=true,priority="normal"){
+ const cEl=q("radio-caption");if(!cEl)return false;
+ if(priority==="low"&&dialogueBusy(2200,6500))return false;
+ const hold=raceState==="racing"?Math.max(ms,4400):ms;
  const seq=++saySeq;
  setCaptionPortrait("ground");
  q("radio-name").textContent="GROUND CREW · CO-PILOT";
  q("radio-line").textContent=line;
- cEl.hidden=false;radioUntil=now()+ms;
+ cEl.hidden=false;radioUntil=now()+hold;
+ if(raceState==="racing"||raceState==="countdown")lastRaceLineAt=now();
  if(speak)speakCharacter(line,"ground");
- Later(()=>{if(saySeq===seq)cEl.hidden=true;},ms);
+ Later(()=>{if(saySeq===seq){cEl.hidden=true;if(!speechBusy())speechEndedAt=Math.max(speechEndedAt,now());}},hold);
+ return true;
 }
 
 const COPILOT_LINES={
  hopIn:[
-  "No way you're racing him without me calling corners — I'm riding shotgun!",
-  "Hold up, scoot over! Somebody's gotta call these turns!",
-  "Don't even start without me — I brought my lucky hard hat!"
+  "I'm riding shotgun!",
+  "Scoot over!",
+  "Wait for me!"
  ],
  go:[
-  "WOO HOOO! Hammer down! Keep left into turn one!",
-  "Green flag! Drop the hammer, baby!",
-  "YESSS! Full send out of the gate!"
+  "Hammer down!",
+  "Green flag—go!",
+  "Full send!"
  ],
  drift:[
-  "WOO HOOO! Nice slide through the berm!",
-  "OH! That drift was silky smooth! Keep it pinned!",
-  "Haha, YES! Throwin' gravel like a rally car!",
-  "WHOA—clean slide! Keep the nose tucked in!"
+  "Nice slide!",
+  "Keep it pinned!",
+  "Clean drift!",
+  "Throw that gravel!"
  ],
  lap2:[
-  "Final lap! WOO HOOO — full send out of the berm!",
-  "Lap two! White flag's waving, don't lift now!",
-  "Last lap! Leave nothing in the tank!"
+  "Final lap!",
+  "Last lap—go!",
+  "Don't lift now!"
  ],
  overtake:[
-  "OH! WOO HOOO! We just dusted a dirt bike in a fiber van!",
-  "BOOM! Pass complete! Tell that kid to eat gravel!",
-  "WHOOOO! Look at him in the mirrors! That boost is NASTY!"
+  "Passed him!",
+  "Eat gravel!",
+  "We're in first!"
  ],
  win:[
-  "WOO HOOO! Checkered flag! Wait till dispatch sees these tire tracks!",
-  "YESSS! We took the dirt oval trophy in a work van!",
-  "UNBELIEVABLE! Best service call of my entire career!"
+  "Checkered flag! We won!",
+  "Boom! Trophy's ours!",
+  "Unbelievable win!"
  ],
  jump:[
-  "WOO HOOO! WE'RE FLYING!",
-  "AIRTIME! Tell dispatch we need new shocks!",
-  "OHHH! Full send off the ramp — hang on!",
-  "YESSS! Fiber van just got air!"
+  "We're flying!",
+  "Big air!",
+  "Hang on!",
+  "Full send!"
  ],
  lose:[
-  "He got us on the straight! Shake it off — run it back!",
-  "Ooh, so close! One more shot and we've got him!",
-  "Haha, that kid flies! Let's get a rematch."
+  "So close! Rematch?",
+  "Almost had him!",
+  "Run it back!"
  ]
 };
 const CREW_REPLY_LINES=[
- "Technically we're still on the clock. Hold tight.",
- "You've got the best view of the finish line!",
- "We'll be right back... after Lap 2.",
- "Pretty sure the manual says morale counts as safety."
+ "Still on the clock!",
+ "Great view up there!",
+ "Back after Lap 2.",
+ "It's for morale!"
 ];
 const GROUND_RACE_PAIRS=[
- ["So we're racing before we even test the fiber?","Call it a pre-splice morale check."],
- ["Bold strategy doing donuts while the ticket clock's running.","Dispatch doesn't need the telemetry on this lap."],
- ["I'm standing right here watching you race a teenager in a work van.","Wait till you see Lap 2."],
- ["Hope you didn't put the OTDR in the cupholder.","It's strapped down. Mostly."]
+ ["Racing before the test?","Morale check."],
+ ["Ticket clock's running!","Dispatch won't know."],
+ ["Racing a kid in a van?","Watch Lap 2."],
+ ["OTDR strapped down?","Mostly."]
 ];
 let raceMusicTimer=0,raceMusicStep=0;
 function startRaceMusic(){
@@ -1262,14 +1310,14 @@ function stopRaceMusic(){
  if(rainClip)rainClip.volume=mode==="drive"?.42:.34;
 }
 const TOWER_RACE_LINES=[
- "Wait—did both of you just leave me up here by myself?!",
- "Hello? I'm literally alone on a tower while y'all race a kid on a dirt bike!",
- "Did my ground hand really just hop in shotgun and abandon me up here?!",
- "I can literally see the tire smoke from up here... completely alone!",
- "Cool, cool—just two guys ditching their climber in a storm for a dirt oval.",
- "Hey! Who's spotting me down here?! Oh right, NOBODY.",
- "Tell me you're at least winning since you both drove off and left me up here!",
- "Pretty sure the safety manual says don't strand your climber to go rally racing."
+ "Left me up here?!",
+ "Alone on the tower!",
+ "Ground hand ditched me?",
+ "I see tire smoke!",
+ "Ditched in a storm!",
+ "Who's spotting me?!",
+ "At least win!",
+ "Safety manual, guys!"
 ];
 let raceDiagLast={},lastCoPilotCheer=0,nextTowerCallAt=0;
 function pickLine(key,arr){
@@ -1278,26 +1326,34 @@ function pickLine(key,arr){
  if(arr.length>1&&idx===raceDiagLast[key])idx=(idx+1)%arr.length;
  raceDiagLast[key]=idx;return arr[idx];
 }
-function towerSay(line,ms=4400,speak=true){
- const cEl=q("radio-caption");if(!cEl)return;
+function towerSay(line,ms=4800,speak=true,priority="normal"){
+ const cEl=q("radio-caption");if(!cEl)return false;
+ if(priority==="low"&&dialogueBusy(2200,6500))return false;
+ const hold=raceState==="racing"?Math.max(ms,4600):ms;
  const seq=++saySeq;
  setCaptionPortrait("climber");
  q("radio-name").textContent="TOWER CLIMBER · RADIO";
  q("radio-line").textContent=line;
- cEl.hidden=false;radioUntil=now()+ms;
+ cEl.hidden=false;radioUntil=now()+hold;
+ if(raceState==="racing"||raceState==="countdown")lastRaceLineAt=now();
  if(speak)speakCharacter(line,"climber");
- Later(()=>{if(saySeq===seq)cEl.hidden=true;},ms);
+ Later(()=>{if(saySeq===seq){cEl.hidden=true;if(!speechBusy())speechEndedAt=Math.max(speechEndedAt,now());}},hold);
+ return true;
 }
 
-function kidSay(line,ms=4600,speak=true){
- const cEl=q("radio-caption");if(!cEl)return;
+function kidSay(line,ms=4800,speak=true,priority="normal"){
+ const cEl=q("radio-caption");if(!cEl)return false;
+ if(priority==="low"&&dialogueBusy(2200,6500))return false;
+ const hold=raceState==="racing"?Math.max(ms,4600):ms;
  const seq=++saySeq;
  setCaptionPortrait("kid");
  q("radio-name").textContent="DIRT BIKE KID";
  q("radio-line").textContent=line;
- cEl.hidden=false;radioUntil=now()+ms;
+ cEl.hidden=false;radioUntil=now()+hold;
+ if(raceState==="racing"||raceState==="countdown")lastRaceLineAt=now();
  if(speak)speakCharacter(line,"kid");
- Later(()=>{if(saySeq===seq)cEl.hidden=true;},ms);
+ Later(()=>{if(saySeq===seq){cEl.hidden=true;if(!speechBusy())speechEndedAt=Math.max(speechEndedAt,now());}},hold);
+ return true;
 }
 function playRaceBeep(high=false){
  if(!sound||!audio)return;
@@ -1319,14 +1375,14 @@ function startDirtRace(){
  q("race-btn").hidden=true;
  q("race-hud").hidden=false;q("race-exit-btn").hidden=false;
  q("race-lap").textContent="LAP 1 / 2";q("race-pos").textContent="2nd";q("race-time").textContent="0.0s";
- lastCoPilotCheer=now();nextTowerCallAt=now()+12500;
+ cancelPendingReply();lastRaceLineAt=0;lastCoPilotCheer=now();nextTowerCallAt=now()+15000;
  if(crewPassenger){
   coPilotActive=true;coPilotRun.active=false;
-  coPilotSay("Already buckled in — let's dust him!",2400);
+  coPilotSay("Buckled in. Let's go!",3000,true,"high");
  }else{
   coPilotActive=false;
   coPilotRun={active:true,t:0,dur:2.15,startX:11.2,startZ:-15.2};
-  coPilotSay(pickLine("waitForMe",["Wait for me! Woo hoo!!","Hey! Wait for me — I'm riding shotgun!","Hold up, don't start without me! Woo hoo!"]),2200);
+  coPilotSay(pickLine("waitForMe",["Wait for me!","Hold up!","Shotgun!"]),2800,true,"high");
  }
  playRaceBeep(false);
  showRaceBanner("3","2-Lap Dirt Oval Race",0);
@@ -1334,38 +1390,31 @@ function startDirtRace(){
  q("objective").textContent="2 laps! Stay on the oval. Use Shift boost if unlocked!";
 }
 function finishDirtRace(won){
+ cancelPendingReply();
  raceState="done";
  if(won){
   raceWon=true;q("trophy-hud").hidden=false;
   showRaceBanner("🏆 DIRT OVAL CHAMP","Trophy mounted!",3800);
   playVictoryFanfare();
-  coPilotSay(pickLine("win",COPILOT_LINES.win),3600);
-  Later(()=>kidSay("Whoa — that van's got turbos or something?! Respect, dude.",5000),3600);
+  coPilotSay(pickLine("win",COPILOT_LINES.win),4600,true,"high");
+  waitThenSay(()=>kidSay("Respect! That van moves!",4800,true,"high"),2200,12000);
  }else{
   showRaceBanner("2ND PLACE","Kid takes the win",3400);
   playRaceBeep(false);
   const roast=pickLine("kidRoast",KID_TRASH_TALK);
   if(boostUnlocked){
-   coPilotSay(pickLine("lose",COPILOT_LINES.lose),3200);
-   Later(()=>kidSay(roast+" You've got the boost unlocked—hold Shift on the straights next time!",6200),3200);
+   coPilotSay(pickLine("lose",COPILOT_LINES.lose),4400,true,"high");
+   waitThenSay(()=>kidSay(roast+" Hold Shift for boost!",5200,true,"high"),2200,12000);
   }else{
    const missing=[];
-   if(!collectibles.has("cow"))missing.push("that cow is hungry");
-   if(!collectibles.has("swing"))missing.push("folks ride the rope swing by the creek");
-   if(!collectibles.has("fish"))missing.push("there's fish in that river");
-   const kidHint=missing.length>=3
-    ?roast+" Maybe if you had some boost... heard that cow is hungry, folks ride the rope swing by the creek, and there's fish in that river."
-    :roast+" Maybe if you had some boost... I still heard "+missing.join(" and ")+".";
-   kidSay(kidHint,6800);
-   const crewHints=[];
-   if(!collectibles.has("cow"))crewHints.push("feed the cow");
-   if(!collectibles.has("swing"))crewHints.push("try the river swing");
-   if(!collectibles.has("fish"))crewHints.push("go fish the creek");
-   const crewLine=crewHints.length>=3
-    ?"Yeah, feed the cow, try the river swing, and go fish the creek—get all 3 to unlock the van boost!"
-    :"Yeah, "+crewHints.join(" and ")+"—get all 3 to unlock the van boost!";
+   if(!collectibles.has("cow"))missing.push("feed the cow");
+   if(!collectibles.has("swing"))missing.push("rope swing");
+   if(!collectibles.has("fish"))missing.push("fish the creek");
+   const kidHint=roast+" Try: "+missing.join(", ")+".";
+   kidSay(kidHint,5400,true,"high");
+   const crewLine="Do all 3 to unlock boost!";
    const climberOnGround=!crewGone&&(crew==="waiting"||crewGround);
-   Later(()=>{if(climberOnGround)towerSay(crewLine,6000);else coPilotSay(crewLine,6000);},6400);
+   waitThenSay(()=>{if(climberOnGround)towerSay(crewLine,5000,true,"high");else coPilotSay(crewLine,5000,true,"high");},2200,12000);
   }
  }
  Later(()=>{
@@ -1380,7 +1429,7 @@ function finishDirtRace(won){
  },4500);
 }
 function leaveDirtRace(){
- stopRaceMusic();raceState="idle";coPilotActive=crewPassenger;coPilotRun.active=false;kidWannaRaceSaid=false;resetDirtBike();
+ cancelPendingReply();stopRaceMusic();raceState="idle";coPilotActive=crewPassenger;coPilotRun.active=false;kidWannaRaceSaid=false;resetDirtBike();
  q("race-hud").hidden=true;q("race-exit-btn").hidden=true;q("race-banner").hidden=true;
  if(mode==="drive"){
   q("step").textContent="SERVICE VAN";
@@ -1403,15 +1452,16 @@ function updateDirtRace(dt){
  q("race-btn").hidden=!near;
  refreshLargePrompt();
  const kidDist=Math.hypot(playerVan.x-dirtBike.x,playerVan.z-dirtBike.z);
- if(near&&!kidWannaRaceSaid&&now()>radioUntil){
+ if(near&&!kidWannaRaceSaid&&!dialogueBusy(1500,0)){
   kidWannaRaceSaid=true;
-  kidSay("Wanna race? Pull up to the line and press T!",4200);
+  kidSay("Wanna race? Press T!",4600,true,"normal");
  }else if(kidDist>18.0){kidWannaRaceSaid=false;}
  if(coPilotRun.active){
   coPilotRun.t+=dt;
   if(coPilotRun.t>=coPilotRun.dur){
    coPilotRun.active=false;coPilotActive=true;
-   lastCoPilotCheer=now();coPilotSay("I'm in! Floor it!",2400);
+   lastCoPilotCheer=now();
+   if(!dialogueBusy(1200,0))coPilotSay("I'm in! Floor it!",3200,true,"high");
   }
  }
  if(raceState==="countdown"){
@@ -1422,7 +1472,7 @@ function updateDirtRace(dt){
   if(raceCountdown<=0){
    raceState="racing";raceStartAt=now();playRaceBeep(true);startRaceMusic();
    showRaceBanner("GO!","Hammer down!",1100);
-   lastCoPilotCheer=now();coPilotSay(pickLine("go",COPILOT_LINES.go),2800);
+   lastCoPilotCheer=now();coPilotSay(pickLine("go",COPILOT_LINES.go),4400,true,"high");
   }
   return;
  }
@@ -1461,34 +1511,34 @@ function updateDirtRace(dt){
  const playerQ=raceQuad(playerVan.x,playerVan.z);
  const playerFrac=(raceLap-1)+((playerQ+((playerQ===raceLastQuad)?0.25:0))/4);
  const leading=playerFrac>kidProgress+.01||(vanState.boosting&&playerFrac>kidProgress-.03);
- if(!leading&&!kidTrashLap2Said&&kidProgress>1.15&&now()>radioUntil+400){
+ if(!leading&&!kidTrashLap2Said&&kidProgress>1.15&&!dialogueBusy(2200,6500)){
   kidTrashLap2Said=true;
-  kidSay(pickLine("kidLap2",KID_LAP2_ROASTS),5000);
+  kidSay(pickLine("kidLap2",KID_LAP2_ROASTS),4800,true,"low");
  }
- if(leading&&vanState.boosting&&!raceOvertakeSaid&&raceLap>=1&&kidProgress>.12){
+ if(leading&&vanState.boosting&&!raceOvertakeSaid&&raceLap>=1&&kidProgress>.12&&!dialogueBusy(1800,5000)){
   raceOvertakeSaid=true;
-  lastCoPilotCheer=now();coPilotSay(pickLine("overtake",COPILOT_LINES.overtake),3100);
+  lastCoPilotCheer=now();coPilotSay(pickLine("overtake",COPILOT_LINES.overtake),4400,true,"normal");
  }
  q("race-pos").textContent=leading?"1st":"2nd";
  q("race-time").textContent=((now()-raceStartAt)/1000).toFixed(1)+"s";
 
- // Enthusiastic drift / corner cheer with cooldown (never spammy!)
- if(vanState.handbrake&&Math.abs(vanState.speed)>3.4&&now()-lastCoPilotCheer>6500&&now()>radioUntil){
-  lastCoPilotCheer=now();coPilotSay(pickLine("drift",COPILOT_LINES.drift),2600);
+ // Enthusiastic drift / corner cheer with generous cooldown (never overlaps active lines)
+ if(vanState.handbrake&&Math.abs(vanState.speed)>3.4&&now()-lastCoPilotCheer>11000&&!dialogueBusy(2200,6500)){
+  lastCoPilotCheer=now();coPilotSay(pickLine("drift",COPILOT_LINES.drift),4400,true,"low");
  }
- // Occasional dry/funny climber radio callout every ~11-14.5s (tower lines strictly on tower; ground banter on ground)
+ // Occasional dry/funny climber radio callout every ~18-24s with full wait + pause before reply
  const climberOnTower=crew!=="waiting"&&!crewGround&&!crewGone;
  const climberOnGround=!crewGone&&(crew==="waiting"||crewGround);
- if((climberOnTower||climberOnGround)&&now()>=nextTowerCallAt&&now()>radioUntil+600){
-  nextTowerCallAt=now()+11000+Math.random()*3500;
+ if((climberOnTower||climberOnGround)&&now()>=nextTowerCallAt&&!dialogueBusy(2500,7500)){
+  nextTowerCallAt=now()+18000+Math.random()*6000;
   if(climberOnTower){
-   towerSay(pickLine("tower",TOWER_RACE_LINES),3600);
-   Later(()=>{if(raceState==="racing"||mode==="drive")coPilotSay(pickLine("crewReply",CREW_REPLY_LINES),3400);},2850);
+   if(towerSay(pickLine("tower",TOWER_RACE_LINES),4800,true,"low")){
+    waitThenSay(()=>coPilotSay(pickLine("crewReply",CREW_REPLY_LINES),4400,true,"normal"),2200,12000,()=>raceState==="racing");
+   }
   }else{
    const pair=pickLine("groundPair",GROUND_RACE_PAIRS);
-   if(pair){
-    towerSay(pair[0],3600);
-    Later(()=>{if(raceState==="racing"||mode==="drive")coPilotSay(pair[1],3200);},2850);
+   if(pair&&towerSay(pair[0],4800,true,"low")){
+    waitThenSay(()=>coPilotSay(pair[1],4400,true,"normal"),2200,12000,()=>raceState==="racing");
    }
   }
  }
