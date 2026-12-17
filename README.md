@@ -12,7 +12,7 @@ At a cabinet, interact to **unlock** it with your site key, then **open** it and
 - **Mouse:** Drag to look, or click **Capture mouse** for free-look. Press Esc to release the mouse. Scroll over the 3D view or the OTDR trace to zoom in or out.
 - **Touch:** Hold the on-screen movement buttons, drag to look, and tap the action buttons to interact or climb.
 
-Once the callout starts, press **V** or tap **Drive van** at any point. Driving pauses a scan or cutscene until you choose **Resume callout**. While exploring on foot, you can also enter at the van door and park and get out wherever there’s room. Use W/S or ↑/↓ to drive, A/D or ←/→ to steer (the movement pad also works), and E or V to exit.
+Walk up to the van and press **E** or tap **Drive service van** to get in. Use W/S or ↑/↓ to drive forward or reverse, and A/D or ←/→ to steer. The on-screen movement pad also works. Press E or tap **Park and get out** when there’s room to step out.
 
 The creek is down the road behind the starting area. Park nearby to cross the river on the rope swing, or use the pole on the creekside table to catch and release fish. Feeding the cow by the fence is optional too.
 

@@ -44,8 +44,6 @@
 #van-boost-meter{width:100%;accent-color:#ffdc91}
 #van-boost-button{min-height:44px;padding:5px 8px;touch-action:none}
 #van-boost-status{font-size:12px}
-#van-access{position:fixed;z-index:31;top:106px;right:12px;min-height:44px;padding:8px 11px;background:#1f3a55;color:#eef8ff;border:1px solid #7bb9e7}
-@media(max-height:500px){#van-access{top:68px}}
 </style>
 <canvas id="world" aria-label="3D cell site"></canvas><canvas id="overlay" aria-hidden="true"></canvas><div id="hud"><div class="top"><div><small>STORM SHIFT / FIELD SERVICE</small><h1>OTDR Testing Game</h1></div><div><div class="clock" id="clock">03:00</div><button id="sound" style="padding:6px;margin-top:6px;font-size:12px" aria-pressed="false">Sound off</button></div></div><div class="mission"><small id="step">DISPATCH</small><p id="objective">Restore the offline fiber link.</p><div class="ledger" id="ledger"></div></div><div class="cross">+</div><div class="bottom"><div class="buttons" id="pad"><button data-k="ArrowLeft" aria-label="Turn left">⟲</button><button data-k="KeyW" aria-label="Walk forward">▲</button><button data-k="ArrowRight" aria-label="Turn right">⟳</button><button data-k="KeyA" aria-label="Step left">◀</button><button data-k="KeyS" aria-label="Walk backward">▼</button><button data-k="KeyD" aria-label="Step right">▶</button></div><div class="grounded"><button id="action" disabled>Get closer</button><div class="keyhint">E to interact</div><button id="flash" aria-pressed="true" style="font-size:12px;padding:6px;margin-top:5px">Light on</button><button id="mouse" aria-pressed="false">Capture mouse</button><button id="radio" style="font-size:12px;padding:6px;margin:5px 0 0 3px">Radio (R)</button></div></div><span class="a11y" id="announce" aria-live="polite"></span></div>
 <div id="after-scene" hidden><p>The tower crew is leaving. Pack your tester and make for the blue service van.</p><button onclick="packGear()">Case OTDR</button></div><section id="dashboard" aria-labelledby="dash-title" hidden><div class="dashTop"><small>SERVICE VAN / CLOSEOUT TERMINAL</small><button class="dashToggle" id="wiper-toggle" title="Cycle intermittent, fast, and off">Wipers: Intermittent</button></div><h2 id="dash-title">Link B closeout</h2><div class="package"><div><strong>01 / OTDR traces</strong><p>Baseline · <span id="closeout-baseline"></span><br>Retest · <span id="closeout-retest"></span></p></div><div><strong>02 / Tower climber photos</strong><div class="photos"><figure><img id="photoWide" alt="Tower and cell site"><figcaption>Site overview</figcaption></figure><figure><img id="photoRadio" alt="Tower radio and fiber connector"><figcaption>Top radio</figcaption></figure></div></div></div><div class="dashfoot"><button id="upload">Upload closeout package</button><button id="vanReplay" hidden>Play again</button><button id="stinger" hidden>Stay for the radio</button><progress id="uploadProgress" max="100" value="0" hidden></progress><p id="uplStatus" role="status">2 traces, 2 site photos. Nothing goes online.</p></div></section><aside id="roadside" hidden><div><small>STORM SHIFT / AFTER CLOSEOUT</small><p id="roadline" role="status">A few hundred yards beyond the gate…</p></div><button id="road-return">Return to closeout</button></aside><button id="combat-prompt" hidden><kbd id="combat-key" aria-hidden="true"></kbd><span id="combat-action"></span></button><div id="stage-readout" hidden></div><div id="radio-caption" role="status" hidden><small id="radio-name"></small><span id="radio-line"></span></div><div class="panel" id="panel"><section class="card" id="card" role="dialog" aria-modal="true" aria-labelledby="modal-title"></section></div>
@@ -61,15 +59,14 @@ const fishingSpot={type:"fish",x:-5.5,z:-22.3,name:"Use fishing pole"};
 const points=[{type:"tool",x:-2.4,z:-5.8,name:"Pick up OTDR"},...port.map(p=>({...p,type:"test",name:"Test link "+p.id})),{type:"patch",x:-4,z:8,m:40,name:"Inspect handhole 40 m"},{type:"patch",x:0,z:8,m:80,name:"Inspect handhole 80 m"},{type:"patch",x:4,z:8,m:120,name:"Inspect handhole 120 m"},hayPoint,fishingSpot,...swingBanks];
 let cowFedAt=null;
 let mode="home",tool=false,repaired=false,known=false,tests=new Set(),target=null,last=0,drag=null,fail="B",distance=80,cachedObjective="";
-let missionPausedAt=null,missionPauseTotal=0;
-const now=()=>(missionPausedAt??Date.now())-missionPauseTotal;
+const now=()=>Date.now();
 let audio=null,sound=false;
 function blip(good){if(!sound||!audio)return;for(let i=0;i<(good?3:1);i++){let o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+i*.09;o.frequency.value=good?[440,554,659][i]:340;g.gain.setValueAtTime(.08,t);g.gain.exponentialRampToValueAtTime(.001,t+.16);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.17);}}
 q("sound").onclick=()=>{sound=!sound;if(sound){try{audio??=new AudioContext();audio.resume();blip(true);}catch{sound=false;}}if(!sound)muteBonus();if(rainClip){if(sound&&mode!=="road")rainClip.play().catch(()=>{});else rainClip.pause();}if(belt){if(sound){belt.play().catch(()=>{});}else{belt.pause();for(const a of Object.values(radioClips))a.pause();}}q("sound").textContent=sound?"Sound on":"Sound off";q("sound").setAttribute("aria-pressed",String(sound));};
 function modal(html){q("card").innerHTML=html;q("panel").hidden=false;requestAnimationFrame(()=>q("card").querySelector("button")?.focus());}
 function close(){q("panel").hidden=true;}
 let firstStart=true;function start(){resetStory();winterCabReset();undoShot();crewGone=false;boardFrom=null;uploadAt=0;caseReady=false;contactLatched=false;userPhotos.length=0;if(rainClip)rainClip.pause();q("after-scene").hidden=true;q("dashboard").hidden=true;q("upload").disabled=false;q("upload").hidden=false;q("vanReplay").hidden=true;q("uploadProgress").hidden=true;q("uplStatus").textContent="2 traces, 2 site photos. Nothing goes online.";if(firstStart){firstStart=false;if(!sound)q("sound").click();}tool=repaired=known=false;tests.clear();cam.x=0;cam.z=-8;cam.yaw=0;pitch=.145;keys.clear();cachedObjective="";mode="play";Object.assign(playerVan,vanHome);syncVanDoor();vanAwaySince=null;vanNudge=false;swingRide=null;fishCaught=0;q("clock").textContent="UNTIMED";if(!belt&&CLIMB.beltRock){belt=new Audio(CLIMB.beltRock);belt.loop=true;belt.volume=.20;}if(sound&&belt)belt.play().catch(()=>{});close();update();}
-function home(){modal('<small>Storm shift • Untimed story mission</small><h2 id="modal-title">OTDR Testing Game</h2><p>Weak receive light on Link B. Grab the OTDR, find the right cabinet and take a baseline. Your tower climber is waiting for your call.</p><p><strong>Keyboard:</strong> WASD to move, arrows or drag to look, E to interact, R for radio, F for flashlight. <strong>Touch:</strong> hold the on-screen buttons or drag the view, then tap the action.</p><p>Retest after each cleaning pass and radio the result. The climber stays up until you clear him to descend. The van is available between mission actions.</p><p>Fictional stunt, not tower safety practice. Includes lightning and thunder.</p><footer><button id="begin">Start callout</button></footer>');q("begin").onclick=start;}
+function home(){modal('<small>Storm shift • Untimed story mission</small><h2 id="modal-title">OTDR Testing Game</h2><p>Weak receive light on Link B. Grab the OTDR, find the right cabinet and take a baseline. Your tower climber is waiting for your call.</p><p><strong>Keyboard:</strong> WASD to move, arrows or drag to look, E to interact, R for radio, F for flashlight. <strong>Touch:</strong> hold the on-screen buttons or drag the view, then tap the action.</p><p>Retest after each cleaning pass and radio the result. The climber stays up until you clear him to descend. To drive, walk up to the van and press E or tap the action.</p><p>Fictional stunt, not tower safety practice. Includes lightning and thunder.</p><footer><button id="begin">Start callout</button></footer>');q("begin").onclick=start;}
 function open(html){keys.clear();if(document.pointerLockElement===c)document.exitPointerLock();drag=null;mode="modal";modal(html+'<footer><button id="back">Back to site</button></footer>');q("back").onclick=()=>{mode="play";close();update();};}
 function graph(bad){return '<svg class="graph" viewBox="0 0 330 125" role="img" aria-label="'+(bad?'Trace drops sharply at 80 meters':'No unexpected loss to 160 meters')+'"><path d="M35 18V95H312 M35 38H312 M35 64H312 M103 18V95 M172 18V95 M240 18V95 M310 18V95" stroke="#345b6d" fill="none"/><polyline points="'+(bad?'35,32 57,34 100,38 143,44 165,47 172,84 188,87 247,90 310,91':'35,32 57,34 100,37 143,41 172,44 210,47 250,52 310,56')+'" fill="none" stroke="'+(bad?'#ffb16e':'#72e3c4')+'" stroke-width="3"/>'+(bad?'<circle cx="172" cy="84" r="5" fill="#ffb16e"/>':'')+'<text x="31" y="113">0</text><text x="94" y="113">40</text><text x="163" y="113">80</text><text x="228" y="113">120</text><text x="282" y="113">160 m</text></svg>'}
 function action(){
@@ -97,7 +94,7 @@ function update(){
  q("ledger").textContent=tests.size?"Ports tested: "+[...tests].sort().join(", "):"";
  target=null;let d=2.08;
  for(const t of points){if((t.type==="tool"&&tool)||(t.type==="cow"&&cowFedAt!==null))continue;let k=Math.hypot(t.x-cam.x,t.z-cam.z);if(k<d){target=t;d=k;}}
- if(nearVanDoor())target={type:"van",name:"Drive service van"};
+ if(nearVan())target={type:"van",name:"Drive service van"};
  const radioAction=crew==="reportDirty"?"Report dirty retest":crew==="reportClear"?"Clear climber to descend":diagnosed&&crew==="waiting"?"Radio the tower climber":"";
  const cabinet=target?.type==="test"?cabinets.get(target.id):null;
  const actionLabel=target?.type==="test"?!cabinet?"Unlock Link "+target.id+" cabinet":cabinet.openedAt===null?"Open Link "+target.id+" cabinet":"Test link "+target.id:target?.name;
@@ -240,7 +237,6 @@ const REVISED_MOUTH={"birdWarning":[0,0,0,0,0,7,7,31,98,100,100,98,84,87,100,94,
 const radioClips={};for(const [k,v] of Object.entries({...VOICES,...CLIMB,...STORM,...CLARITY}).filter(([k])=>k!=="beltRock")){try{const a=new Audio(v);a.preload="auto";if(["birdWarning","lightningClear","shockYelp"].includes(k)){a.onplaying=()=>document.body.dataset.voicedCue=k;}radioClips[k]=a;}catch{}}
 function Later(fn,delay){const timer={fn,due:now()+delay};missionTimers.add(timer);return timer;}
 function advanceMission(){
- if(missionPausedAt!==null)return;
  const time=now();
  for(const timer of missionTimers)if(timer.due<=time){missionTimers.delete(timer);timer.fn();}
 }
@@ -254,7 +250,7 @@ function lineOnRadio(k){
  radioUntil=now()+({reportRadio:4150,climbing:1700,unplugged:3220,birdWarning:1800,lightningClear:2100,afterStrike:4800}[k]||3600);mouthCue=k;mouthStart=now();const [who,txt]=dialogue[k],cap=q("radio-caption"),i=++captionToken;cap.hidden=false;q("radio-name").textContent=who==="TOWER TECH"?"TOWER CLIMBER":who;q("radio-line").textContent=txt;
  const fn=()=>{if(i===captionToken)cap.hidden=true;};
  const duration=k==="hair"?5000:k==="reportRadio"?4300:k==="afterStrike"?5050:Math.max(4200,Math.min(6200,txt.length*69));
- if(mode==="drive"){const session=driveReturn;setTimeout(()=>{if(driveReturn===session)fn();},duration);}else Later(fn,duration);
+ Later(fn,duration);
  if(sound&&k!=="cowFed"){audible();const a=radioClips[k];if(a){a.currentTime=0;a.volume=(k==="birdWarning"||k==="lightningClear")?1:.92;a.play().catch(()=>{});}else if("speechSynthesis" in window){const u=new SpeechSynthesisUtterance(txt);u.rate=1.01;u.pitch=who==="YOU · RADIO"?1.00:.83;u.volume=.84;window.speechSynthesis.speak(u);}}
 }
 function distantStorm(strength){distantFlash=true;flashAt=performance.now();Later(()=>audible(true,strength),210);}
@@ -327,12 +323,11 @@ function beginEnding(){
  Later(()=>{if(mode!=="ending")return;tires();q("radio-caption").hidden=false;q("radio-name").textContent="SFX";q("radio-line").textContent="Tires squeal as the rear wheels spin.";},20200);
  Later(()=>{if(mode!=="ending")return;[cam.x,cam.z,cam.yaw,pitch]=afterSceneView;packPrompt();},22300);
 }
-function resetStory(){cameraZoom=1;cabinets.clear();missionPausedAt=null;missionPauseTotal=0;driveReturn=null;scopeTimer=0;cowFedAt=null;boostUnlocked=boostNeedsRelease=false;boostCharge=1;boostPointer=null;collectibles.clear();collectibleToast.hidden=boostPanel.hidden=boostPrizeCard.hidden=collectionSummary.hidden=true;birdReadyAt=birdWaveAt=0;climbControl=false;loopPatched=false;climbHeight=0;missionTimers.clear();crew="waiting";cleanAt=0;cleanStep="idle";restoreView=null;distantFlash=false;stormStrength=0;powered=false;connected=null;diagnosed=false;beforeTrace=afterTrace=null;pendingMeasure=null;endingAt=0;endingStep=0;hair=false;crewGround=false;crewAir=9.95;flashAt=0;q("radio").disabled=false;q("radio-caption").hidden=true;q("stage-readout").hidden=true;radioUntil=0;}
+function resetStory(){cameraZoom=1;cabinets.clear();scopeTimer=0;cowFedAt=null;boostUnlocked=boostNeedsRelease=false;boostCharge=1;boostPointer=null;collectibles.clear();collectibleToast.hidden=boostPanel.hidden=boostPrizeCard.hidden=collectionSummary.hidden=true;birdReadyAt=birdWaveAt=0;climbControl=false;loopPatched=false;climbHeight=0;missionTimers.clear();crew="waiting";cleanAt=0;cleanStep="idle";restoreView=null;distantFlash=false;stormStrength=0;powered=false;connected=null;diagnosed=false;beforeTrace=afterTrace=null;pendingMeasure=null;endingAt=0;endingStep=0;hair=false;flashAt=0;crewGround=false;crewAir=9.95;q("radio").disabled=false;q("radio-caption").hidden=true;q("stage-readout").hidden=true;radioUntil=0;}
 
 const vanHome={x:5.55,z:-5.85,yaw:0}, playerVan={...vanHome,doorX:4.36,doorZ:-5.41};
 const creekZ=swingZ, practiceRamps=[{x:-4.8,z:-18.5},{x:4.8,z:-30.5}];
-let driveFrom="play",driveReturn=null,vanAwaySince=null,vanNudge=false;
-const drivePanels=["panel","stage-readout","after-scene","dashboard","roadside","radio-caption"];
+let driveFrom="play",vanAwaySince=null,vanNudge=false;
 let swingRide=null,fishCaught=0;
 let boostUnlocked=false,boostCharge=1,boostPointer=null,boostNeedsRelease=false;
 const vanSpeed=5.7,boostSpeed=9.7,boostUseSeconds=3,boostRefillSeconds=6;
@@ -377,43 +372,34 @@ function vanOffset(x,y,z){
 }
 function syncVanDoor(){[playerVan.doorX,,playerVan.doorZ]=vanOffset(-1.19,0,.44);}
 function startDriving(){
- if(mode==="home"||mode==="drive")return;
- driveReturn={
-  cut:document.body.classList.contains("cut"),focus:document.activeElement,
-  panels:drivePanels.map(id=>[id,q(id).hidden]),
-  step:q("step").textContent,objective:q("objective").textContent,ledger:q("ledger").textContent,
-  radioDisabled:q("radio").disabled,actionDisabled:q("action").disabled,action:q("action").textContent,
-  caption:["radio-name","radio-line"].map(id=>q(id).textContent),captionToken
- };
- missionPausedAt=Date.now();
+ const canBoard=mode==="play"&&nearVan();
+ if(!canBoard&&mode!=="van"&&mode!=="done")return;
  driveFrom=mode;mode="drive";keys.clear();drag=null;
  if(document.pointerLockElement===c)document.exitPointerLock();undoShot();
- for(const id of drivePanels)q(id).hidden=true;
+ q("dashboard").hidden=true;
  q("radio").disabled=true;
- boostPanel.hidden=!boostUnlocked;vanAccess.focus();
+ boostPanel.hidden=!boostUnlocked;
  q("step").textContent="SERVICE VAN";
- q("objective").textContent="W/S or ▲/▼ to drive. A/D or ←/→ to steer. The creek is down the road behind the starting area.";
+ q("objective").textContent="W/S or ▲/▼ to drive. A/D or ←/→ to steer. E to park. The creek is behind the starting area.";
 }
 function exitDriving(){
  if(mode!=="drive")return;
  const exit=driveFrom==="play"?vanExit():null;
  if(driveFrom==="play"&&!exit)return;
- missionPauseTotal+=Date.now()-missionPausedAt;missionPausedAt=null;
  boostPanel.hidden=true;boostPointer=null;boostNeedsRelease=false;
- const saved=driveReturn;driveReturn=null;mode=driveFrom;keys.clear();serviceLast=0;
- document.body.classList.toggle("cut",saved.cut);
- for(const [id,hidden] of saved.panels)q(id).hidden=hidden;
- captionToken=saved.captionToken;
- [q("radio-name").textContent,q("radio-line").textContent]=saved.caption;
- q("step").textContent=saved.step;q("objective").textContent=saved.objective;
- q("ledger").textContent=saved.ledger;
- q("radio").disabled=saved.radioDisabled;q("action").disabled=saved.actionDisabled;q("action").textContent=saved.action;
- if(exit){cachedObjective="";[cam.x,,cam.z]=exit;cam.yaw=playerVan.yaw;pitch=.145;update();}
- if(saved.focus?.isConnected)saved.focus.focus();
+ mode=driveFrom;keys.clear();
+ if(exit){cachedObjective="";[cam.x,,cam.z]=exit;cam.yaw=playerVan.yaw;pitch=.145;update();return;}
+ singleShot();q("dashboard").hidden=false;q("ledger").textContent="";
+ q("step").textContent=mode==="done"?"09 / COMPLETE":"08 / UPLOAD";
+ q("objective").textContent=mode==="done"?"Ticket closed. No files left this game.":"Send the simulated closeout package.";
+ driveButton.focus();
 }
 function vanExits(){return [-1.52,1.52].map(x=>vanOffset(x,0,.44)).filter(([x,,z])=>!solid(x,z));}
 function vanExit(){return vanExits()[0];}
-function nearVanDoor(){return vanExits().some(([x,,z])=>Math.hypot(cam.x-x,cam.z-z)<1.83);}
+function nearVan(){
+ const dx=cam.x-playerVan.x,dz=cam.z-playerVan.z,c=Math.cos(playerVan.yaw),s=Math.sin(playerVan.yaw);
+ return Math.hypot(Math.max(0,Math.abs(dx*c-dz*s)-1),Math.max(0,Math.abs(dx*s+dz*c)-2.3))<1.3;
+}
 function driveStep(dt){
  const move=Number(keys.has("KeyW")||keys.has("ArrowUp"))-Number(keys.has("KeyS")||keys.has("ArrowDown"));
  const steer=Number(keys.has("KeyD")||keys.has("ArrowRight"))-Number(keys.has("KeyA")||keys.has("ArrowLeft"));
@@ -439,10 +425,10 @@ function driveStep(dt){
  const creekHint=Math.abs(playerVan.z-creekZ)<5?(driveFrom==="play"?"Creek: park and get out to fish or ride the rope swing.":"Creek: use the rope swing and fishing pole when exploring on foot."):"Creek bridge · "+Math.ceil(Math.hypot(playerVan.x,playerVan.z-creekZ))+" m";
  if(q("ledger").textContent!==creekHint)q("ledger").textContent=creekHint;
  q("action").disabled=driveFrom==="play"&&!vanExit();
- q("action").textContent=driveFrom!=="play"?"Resume callout":q("action").disabled?"Find a clear spot to park":"Park and get out";
+ q("action").textContent=driveFrom!=="play"?"Park at closeout":q("action").disabled?"Find a clear spot to park":"Park and get out";
 }
 function checkVanRadio(){
- const exploring=mode==="drive"&&!["van","uploading","done","road","run","pack","boarding"].includes(driveFrom);
+ const exploring=mode==="drive"&&driveFrom==="play";
  if(!exploring&&mode!=="play")return;
  const z=exploring?playerVan.z:cam.z;
  if(z> -11){vanAwaySince=null;vanNudge=false;return;}
@@ -457,18 +443,11 @@ function vanCanMove(x,z,yaw){
  });
 }
 document.addEventListener("keydown",e=>{
- if(mode!=="drive"||!["KeyW","KeyS","KeyA","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","KeyE","ShiftLeft","ShiftRight"].includes(e.code))return;
+ if(e.defaultPrevented||mode!=="drive"||!["KeyW","KeyS","KeyA","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","KeyE","ShiftLeft","ShiftRight"].includes(e.code))return;
  e.preventDefault();if(e.code==="KeyE"){if(!e.repeat)exitDriving();}else keys.add(e.code);
 });
 const driveButton=document.createElement("button");
 driveButton.textContent="Drive van";driveButton.onclick=startDriving;q("upload").before(driveButton);
-const vanAccess=document.createElement("button");
-vanAccess.id="van-access";vanAccess.type="button";vanAccess.hidden=true;document.body.append(vanAccess);
-function toggleDriving(){if(mode==="drive")exitDriving();else startDriving();}
-vanAccess.onclick=toggleDriving;
-document.addEventListener("keydown",e=>{
- if(e.code==="KeyV"&&!e.repeat&&!e.target.closest?.("input,textarea,select,[contenteditable=true]")){e.preventDefault();toggleDriving();}
-});
 const boostPrizeCard=document.createElement("p");
 boostPrizeCard.style.color="#ffdc91";boostPrizeCard.setAttribute("role","status");
 boostPrizeCard.textContent="Van boost unlocked. Hold Shift or Boost while driving forward. It refills automatically.";
@@ -505,7 +484,7 @@ function beginHook(){
 function packPrompt(){mode="pack";crewGone=true;q("radio-caption").hidden=true;undoShot();q("after-scene").hidden=false;q("dashboard").hidden=true;q("step").textContent="06 / PACK UP";q("objective").textContent="Case the OTDR before the rain hits.";q("action").textContent="Case OTDR";q("action").disabled=false;caseReady=true;}
 function packGear(){if(!caseReady)return;caseReady=false;q("after-scene").hidden=true;mode="run";playStormAudio();q("step").textContent="07 / TAKE COVER";q("objective").textContent="Get to your service van. Follow the blue VAN marker.";q("action").textContent="Find service van";q("action").disabled=true;}
 function boardVan(){
- if(mode!=="run"||!nearVanDoor())return;
+ if(mode!=="run"||!nearVan())return;
  boardFrom=[cam.x,0,cam.z];mode="boarding";vanAt=now();keys.clear();drag=null;singleShot();if(document.pointerLockElement===c)document.exitPointerLock();
  Later(()=>{
   if(mode!=="boarding")return;
@@ -1387,7 +1366,7 @@ function refreshLargePrompt(){
  let button=null,key="",label="";
  const caption=!q("radio-caption").hidden;
  if(!caption&&mode==="play"){
-  if(!q("radio").disabled&&target?.type!=="cow"){button=q("radio");key="R";label=button.textContent.replace(/ \(R\)$/,"");}
+  if(!q("radio").disabled&&target?.type!=="cow"&&target?.type!=="van"){button=q("radio");key="R";label=button.textContent.replace(/ \(R\)$/,"");}
   else if(!q("action").disabled){button=q("action");key="E";label=button.textContent;}
  }else if(!caption&&((mode==="service"&&climbControl)||mode==="pack"||mode==="run"||mode==="drive")&&!q("action").disabled){
   button=q("action");label=button.textContent;
@@ -1428,10 +1407,6 @@ function walkStep(dt){
 function step(ms){
  const dt=Math.min(.05,(ms-last)/1000)||0;last=ms;
  advanceMission();
- vanAccess.hidden=mode==="home";
- const vanLabel=mode==="drive"?(driveFrom==="play"?"Park & exit (V)":"Resume callout (V)"):"Drive van (V)";
- if(vanAccess.textContent!==vanLabel)vanAccess.textContent=vanLabel;
- vanAccess.disabled=mode==="drive"&&driveFrom==="play"&&!vanExit();
  if(mode==="drive")driveStep(dt);
  else if(boostUnlocked)boostCharge=Math.min(1,boostCharge+dt/boostRefillSeconds);
  checkVanRadio();
@@ -1441,7 +1416,7 @@ function step(ms){
  }
  if(mode==="play"||mode==="run"){
   walkStep(dt);
-  if(mode==="run"){const near=nearVanDoor();q("action").disabled=!near;q("action").textContent=near?"Open van door":"Find service van";}else update();
+  if(mode==="run"){const near=nearVan();q("action").disabled=!near;q("action").textContent=near?"Open van door":"Find service van";}else update();
  }else resetWalk();
  if(mode==="ending"){q("action").disabled=true;q("action").textContent="Cutscene";q("step").textContent="05 / CLEAR SITE";q("objective").textContent=crewGround?"Link stable. Tower climber is safely on the ground.":hair?"The tower climber is unharmed and descending.":"Post-checks passed. The tower climber is cleared to descend.";}if(mode==="uploading")q("uploadProgress").value=Math.min(99,100*(now()-uploadAt)/4300);draw(ms);refreshLargePrompt();requestAnimationFrame(step);
 }
