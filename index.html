@@ -42,7 +42,7 @@
 @media(prefers-reduced-motion:reduce){#collectible-toast:not([hidden]){animation:none}}
 </style>
 <canvas id="world" aria-label="3D cell site"></canvas><canvas id="overlay" aria-hidden="true"></canvas><div id="hud"><div class="top"><div><small>STORM SHIFT / FIELD SERVICE</small><h1>OTDR Testing Game</h1></div><div><div class="clock" id="clock">03:00</div><button id="sound" style="padding:6px;margin-top:6px;font-size:12px" aria-pressed="false">Sound off</button></div></div><div class="mission"><small id="step">DISPATCH</small><p id="objective">Restore the offline fiber link.</p><div class="ledger" id="ledger"></div></div><div class="cross">+</div><div class="bottom"><div class="buttons" id="pad"><button data-k="ArrowLeft" aria-label="Turn left">⟲</button><button data-k="KeyW" aria-label="Walk forward">▲</button><button data-k="ArrowRight" aria-label="Turn right">⟳</button><button data-k="KeyA" aria-label="Step left">◀</button><button data-k="KeyS" aria-label="Walk backward">▼</button><button data-k="KeyD" aria-label="Step right">▶</button></div><div class="grounded"><button id="action" disabled>Get closer</button><div class="keyhint">E to interact</div><button id="flash" aria-pressed="true" style="font-size:12px;padding:6px;margin-top:5px">Light on</button><button id="mouse" aria-pressed="false">Capture mouse</button><button id="radio" style="font-size:12px;padding:6px;margin:5px 0 0 3px">Radio (R)</button></div></div><span class="a11y" id="announce" aria-live="polite"></span></div>
-<div id="after-scene" hidden><p>The tower crew is leaving. Pack your tester and make for the blue service van.</p><button onclick="packGear()">Case OTDR</button></div><section id="dashboard" aria-labelledby="dash-title" hidden><div class="dashTop"><small>SERVICE VAN / CLOSEOUT TERMINAL</small><button class="dashToggle" id="wiper-toggle" title="Cycle intermittent, fast, and off">Wipers: Intermittent</button></div><h2 id="dash-title">Link B closeout</h2><div class="package"><div><strong>01 / OTDR traces</strong><p>Baseline · 4.65 dB<br>Retest · 0.08 dB</p></div><div><strong>02 / Tower tech photos</strong><div class="photos"><figure><img id="photoWide" alt="Tower and cell site"><figcaption>Site overview</figcaption></figure><figure><img id="photoRadio" alt="Tower radio and fiber connector"><figcaption>Top radio</figcaption></figure></div></div></div><div class="dashfoot"><button id="upload">Upload closeout package</button><button id="vanReplay" hidden>Play again</button><button id="stinger" hidden>Stay for the radio</button><progress id="uploadProgress" max="100" value="0" hidden></progress><p id="uplStatus" role="status">2 traces, 2 site photos. Nothing goes online.</p></div></section><aside id="roadside" hidden><div><small>STORM SHIFT / AFTER CLOSEOUT</small><p id="roadline" role="status">A few hundred yards beyond the gate…</p></div><button id="road-return">Return to closeout</button></aside><button id="combat-prompt" hidden><kbd id="combat-key" aria-hidden="true"></kbd><span id="combat-action"></span></button><div id="stage-readout" hidden></div><div id="radio-caption" role="status" hidden><small id="radio-name"></small><span id="radio-line"></span></div><div class="panel" id="panel"><section class="card" id="card" role="dialog" aria-modal="true" aria-labelledby="modal-title"></section></div>
+<div id="after-scene" hidden><p>The tower crew is leaving. Pack your tester and make for the blue service van.</p><button onclick="packGear()">Case OTDR</button></div><section id="dashboard" aria-labelledby="dash-title" hidden><div class="dashTop"><small>SERVICE VAN / CLOSEOUT TERMINAL</small><button class="dashToggle" id="wiper-toggle" title="Cycle intermittent, fast, and off">Wipers: Intermittent</button></div><h2 id="dash-title">Link B closeout</h2><div class="package"><div><strong>01 / OTDR traces</strong><p>Baseline · <span id="closeout-baseline"></span><br>Retest · <span id="closeout-retest"></span></p></div><div><strong>02 / Tower climber photos</strong><div class="photos"><figure><img id="photoWide" alt="Tower and cell site"><figcaption>Site overview</figcaption></figure><figure><img id="photoRadio" alt="Tower radio and fiber connector"><figcaption>Top radio</figcaption></figure></div></div></div><div class="dashfoot"><button id="upload">Upload closeout package</button><button id="vanReplay" hidden>Play again</button><button id="stinger" hidden>Stay for the radio</button><progress id="uploadProgress" max="100" value="0" hidden></progress><p id="uplStatus" role="status">2 traces, 2 site photos. Nothing goes online.</p></div></section><aside id="roadside" hidden><div><small>STORM SHIFT / AFTER CLOSEOUT</small><p id="roadline" role="status">A few hundred yards beyond the gate…</p></div><button id="road-return">Return to closeout</button></aside><button id="combat-prompt" hidden><kbd id="combat-key" aria-hidden="true"></kbd><span id="combat-action"></span></button><div id="stage-readout" hidden></div><div id="radio-caption" role="status" hidden><small id="radio-name"></small><span id="radio-line"></span></div><div class="panel" id="panel"><section class="card" id="card" role="dialog" aria-modal="true" aria-labelledby="modal-title"></section></div>
 <script>
 "use strict";
 const c=document.getElementById("world"),overlay=document.getElementById("overlay"),q=id=>document.getElementById(id);
@@ -351,12 +351,16 @@ function driveStep(dt){
  const yaw=playerVan.yaw+steer*move*dt*1.6,x=playerVan.x+Math.sin(yaw)*move*dt*5.7,z=playerVan.z+Math.cos(yaw)*move*dt*5.7;
  if(vanCanMove(x,z,yaw)){Object.assign(playerVan,{x,z,yaw});syncVanDoor();}
  }
- if(driveFrom==="play"&&playerVan.z< -12){
-   if(vanAwaySince===null){vanAwaySince=now();lineOnRadio("vanLeaving");}
-   else if(!vanNudge&&now()-vanAwaySince>=9000){vanNudge=true;lineOnRadio("vanWaiting");}
- }else if(playerVan.z> -11){vanAwaySince=null;vanNudge=false;}
  q("action").disabled=driveFrom==="play"&&!vanExit();
  q("action").textContent=driveFrom!=="play"?"Return to closeout":q("action").disabled?"Find a clear spot to park":"Park and get out";
+}
+function checkVanRadio(){
+ const exploring=mode==="drive"&&driveFrom==="play";
+ if(!exploring&&mode!=="play")return;
+ const z=exploring?playerVan.z:cam.z;
+ if(z> -11){vanAwaySince=null;vanNudge=false;return;}
+ if(exploring&&z< -12&&vanAwaySince===null){vanAwaySince=now();lineOnRadio("vanLeaving");}
+ else if(vanAwaySince!==null&&!vanNudge&&now()-vanAwaySince>=9000){vanNudge=true;lineOnRadio("vanWaiting");}
 }
 function vanCanMove(x,z,yaw){
  const c=Math.cos(yaw),s=Math.sin(yaw);
@@ -398,7 +402,16 @@ function packGear(){if(!caseReady)return;caseReady=false;q("after-scene").hidden
 function boardVan(){
  if(mode!=="run"||!nearVanDoor())return;
  boardFrom=[cam.x,0,cam.z];mode="boarding";vanAt=now();keys.clear();drag=null;singleShot();if(document.pointerLockElement===c)document.exitPointerLock();
- Later(()=>{if(mode!=="boarding")return;mode="van";playStormAudio(true);winterCabReset();creekPrize=collectibles.size===3;creekPrizeCard.hidden=!creekPrize;collectionSummary.hidden=!collectibles.size;collectionSummary.textContent="This callout’s collectibles: "+[...collectibles].map(id=>collectibleNames[id]).join(" · ");q("dashboard").hidden=false;q("step").textContent="08 / UPLOAD";q("objective").textContent="You're inside. Send the simulated closeout package.";if(creekPrize)showCollectible("CREEKSIDE CALLOUT UNLOCKED","Golden Dashboard Cow");q("upload").focus();},1600);
+ Later(()=>{
+  if(mode!=="boarding")return;
+  mode="van";playStormAudio(true);winterCabReset();
+  for(const [id,trace] of [["closeout-baseline",beforeTrace],["closeout-retest",afterTrace]])q(id).textContent=trace?trace.loss.toFixed(2)+" dB":"—";
+  creekPrize=collectibles.size===3;creekPrizeCard.hidden=!creekPrize;
+  collectionSummary.hidden=!collectibles.size;collectionSummary.textContent="This callout’s collectibles: "+[...collectibles].map(id=>collectibleNames[id]).join(" · ");
+  q("dashboard").hidden=false;q("step").textContent="08 / UPLOAD";q("objective").textContent="You're inside. Send the simulated closeout package.";
+  if(creekPrize)showCollectible("CREEKSIDE CALLOUT UNLOCKED","Golden Dashboard Cow");
+  q("upload").focus();
+ },1600);
 }
 function uploadCloseout(){
  if(mode!=="van")return;mode="uploading";uploadAt=now();q("upload").disabled=true;q("uplStatus").textContent="Uploading locally…";q("uploadProgress").hidden=false;q("uploadProgress").value=0;
@@ -1074,6 +1087,7 @@ function refreshLargePrompt(){
 function step(ms){
  const dt=Math.min(.05,(ms-last)/1000)||0;last=ms;
  if(mode==="drive")driveStep(dt);
+ checkVanRadio();
  if(swingRide&&now()-swingRide.started>=3200){
   cam.x=swingX;cam.z=swingZ-swingRide.side*2.7;cam.yaw=swingRide.side>0?Math.PI:0;pitch=.12;
   swingRide=null;mode="play";cachedObjective="";update();collect("swing");
