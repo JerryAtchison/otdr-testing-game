@@ -65,7 +65,7 @@ function blip(good){if(!sound||!audio)return;for(let i=0;i<(good?3:1);i++){let o
 q("sound").onclick=()=>{sound=!sound;if(sound){try{audio??=new AudioContext();audio.resume();blip(true);}catch{sound=false;}}if(!sound)muteBonus();if(rainClip){if(sound&&mode!=="road")rainClip.play().catch(()=>{});else rainClip.pause();}if(belt){if(sound){belt.play().catch(()=>{});}else{belt.pause();for(const a of Object.values(radioClips))a.pause();}}q("sound").textContent=sound?"Sound on":"Sound off";q("sound").setAttribute("aria-pressed",String(sound));};
 function modal(html){q("card").innerHTML=html;q("panel").hidden=false;requestAnimationFrame(()=>q("card").querySelector("button")?.focus());}
 function close(){q("panel").hidden=true;}
-let firstStart=true;function start(){resetStory();winterCabReset();undoShot();crewGone=false;boardFrom=null;uploadAt=0;caseReady=false;contactLatched=false;userPhotos.length=0;if(rainClip)rainClip.pause();q("after-scene").hidden=true;q("dashboard").hidden=true;q("upload").disabled=false;q("upload").hidden=false;q("vanReplay").hidden=true;q("uploadProgress").hidden=true;q("uplStatus").textContent="2 traces, 2 site photos. Nothing goes online.";if(firstStart){firstStart=false;if(!sound)q("sound").click();}tool=repaired=known=false;tests.clear();cam.x=0;cam.z=-8;cam.yaw=0;pitch=.145;keys.clear();cachedObjective="";mode="play";Object.assign(playerVan,vanHome);syncVanDoor();vanAwaySince=null;vanNudge=false;swingRide=null;fishCaught=0;q("clock").textContent="UNTIMED";if(!belt&&CLIMB.beltRock){belt=new Audio(CLIMB.beltRock);belt.loop=true;belt.volume=.20;}if(sound&&belt)belt.play().catch(()=>{});close();update();}
+let firstStart=true;function start(){resetStory();winterCabReset();undoShot();crewGone=false;boardFrom=null;uploadAt=0;caseReady=false;contactLatched=false;userPhotos.length=0;if(rainClip)rainClip.pause();q("after-scene").hidden=true;q("dashboard").hidden=true;q("upload").disabled=false;q("upload").hidden=false;q("vanReplay").hidden=true;q("uploadProgress").hidden=true;q("uplStatus").textContent="2 traces, 2 site photos. Nothing goes online.";if(firstStart){firstStart=false;if(!sound)q("sound").click();}tool=repaired=known=false;tests.clear();cam.x=0;cam.z=-8;cam.yaw=0;pitch=-.32;keys.clear();cachedObjective="";mode="play";Object.assign(playerVan,vanHome);syncVanDoor();vanAwaySince=null;vanNudge=false;swingRide=null;fishCaught=0;q("clock").textContent="UNTIMED";if(!belt&&CLIMB.beltRock){belt=new Audio(CLIMB.beltRock);belt.loop=true;belt.volume=.20;}if(sound&&belt)belt.play().catch(()=>{});close();update();}
 function home(){modal('<small>Storm shift • Untimed story mission</small><h2 id="modal-title">OTDR Testing Game</h2><p>Weak receive light on Link B. Grab the OTDR, find the right cabinet and take a baseline. Your tower climber is waiting for your call.</p><p><strong>Keyboard:</strong> WASD to move, arrows or drag to look, E to interact, R for radio, F for flashlight. <strong>Touch:</strong> hold the on-screen buttons or drag the view, then tap the action.</p><p>Retest after each cleaning pass and radio the result. The climber stays up until you clear him to descend. To drive, walk up to the van and press E or tap the action.</p><p>Fictional stunt, not tower safety practice. Includes lightning and thunder.</p><footer><button id="begin">Start callout</button></footer>');q("begin").onclick=start;}
 function open(html){keys.clear();if(document.pointerLockElement===c)document.exitPointerLock();drag=null;mode="modal";modal(html+'<footer><button id="back">Back to site</button></footer>');q("back").onclick=()=>{mode="play";close();update();};}
 function graph(bad){return '<svg class="graph" viewBox="0 0 330 125" role="img" aria-label="'+(bad?'Trace drops sharply at 80 meters':'No unexpected loss to 160 meters')+'"><path d="M35 18V95H312 M35 38H312 M35 64H312 M103 18V95 M172 18V95 M240 18V95 M310 18V95" stroke="#345b6d" fill="none"/><polyline points="'+(bad?'35,32 57,34 100,38 143,44 165,47 172,84 188,87 247,90 310,91':'35,32 57,34 100,37 143,41 172,44 210,47 250,52 310,56')+'" fill="none" stroke="'+(bad?'#ffb16e':'#72e3c4')+'" stroke-width="3"/>'+(bad?'<circle cx="172" cy="84" r="5" fill="#ffb16e"/>':'')+'<text x="31" y="113">0</text><text x="94" y="113">40</text><text x="163" y="113">80</text><text x="228" y="113">120</text><text x="282" y="113">160 m</text></svg>'}
@@ -103,7 +103,7 @@ function update(){
 document.addEventListener("keydown",e=>{if(climbControl&&mode==="service"){if(["KeyW","ArrowUp","KeyE"].includes(e.code))e.preventDefault();if(e.code==="KeyE"&&!e.repeat&&climbHeight>=9.74)platformAction();else if(["KeyW","ArrowUp"].includes(e.code))keys.add(e.code);return;}if(mode==="modal"&&scope&&(e.code==="KeyS"||e.code==="ArrowDown")&&!e.repeat&&scope.view!=="Setup"&&!e.target.closest?.("select,input,textarea,[contenteditable=true]")){e.preventDefault();leaveScope(true);return;}if(mode!=="play"&&!bodyReady())return;if(["KeyW","KeyA","KeyS","KeyD","ArrowLeft","ArrowRight","ArrowUp","ArrowDown","KeyE","KeyF","KeyR"].includes(e.code))e.preventDefault();if(e.code==="KeyE"&&!e.repeat)action();else if(e.code==="KeyF"&&!e.repeat)q("flash").click();else if(e.code==="KeyR"&&!e.repeat)q("radio").click();else keys.add(e.code);});document.addEventListener("keyup",e=>keys.delete(e.code));window.addEventListener("blur",()=>keys.clear());
 for(const b of document.querySelectorAll("[data-k]")){const k=b.dataset.k;b.onpointerdown=e=>{if(mode==="play"||mode==="drive"||bodyReady()||(mode==="service"&&climbControl)){e.preventDefault();b.setPointerCapture(e.pointerId);keys.add(k);}};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>keys.delete(k);}
 c.style.touchAction="none";
-function look(dx,dy){walkTurn=0;cam.yaw+=dx*.007;pitch=Math.max(-.60,Math.min(.85,pitch-dy*.006));}
+function look(dx,dy){walkTurn=0;cam.yaw+=dx*.007;pitch=Math.max(-1.14,Math.min(.56,pitch-dy*.0046));}
 c.onpointerdown=e=>{if((mode==="play"||bodyReady())&&document.pointerLockElement!==c){c.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY];}};
 c.onpointermove=e=>{if(drag!==null&&(mode==="play"||bodyReady())&&document.pointerLockElement!==c){look(e.clientX-drag[0],e.clientY-drag[1]);drag=[e.clientX,e.clientY];}};
 c.onpointerup=c.onpointercancel=c.onlostpointercapture=()=>drag=null;
@@ -388,7 +388,7 @@ function exitDriving(){
  if(driveFrom==="play"&&!exit)return;
  boostPanel.hidden=true;boostPointer=null;boostNeedsRelease=false;
  mode=driveFrom;keys.clear();
- if(exit){cachedObjective="";[cam.x,,cam.z]=exit;cam.yaw=playerVan.yaw;pitch=.145;update();return;}
+ if(exit){cachedObjective="";[cam.x,,cam.z]=exit;cam.yaw=playerVan.yaw;pitch=-.32;update();return;}
  singleShot();q("dashboard").hidden=false;q("ledger").textContent="";
  q("step").textContent=mode==="done"?"09 / COMPLETE":"08 / UPLOAD";
  q("objective").textContent=mode==="done"?"Ticket closed. No files left this game.":"Send the simulated closeout package.";
@@ -990,7 +990,7 @@ const U=(p,name)=>web.getUniformLocation(p,name),A=(p,name)=>web.getAttribLocati
 const su={},ku={};for(const k of ["uView","eye","forward","lit","time","ambientTime","uOffset","uSpin","uHeading","storm","cleaned","bonusMode"])su[k]=U(scene,k);for(const k of ["front","right","up","tang","time","severity"])ku[k]=U(sky,k);
 const actors=[actorModel(-1,false),actorModel(1,false),actorModel(0,true),actorModel(-1,true),actorModel(1,true)], actorBuffers=actors.map(buffer), fiber=cableModel(), fiberBuffer=buffer(fiber), truck=truckModel(), truckBuffer=buffer(truck), spokes=buildWheelSpokes(), spokesBuffer=buffer(spokes);const topRadioParts=radioModels(), radioBuffers=topRadioParts.map(buffer);
 const helperMesh=actorModel(0,false,true), helperBuffer=buffer(helperMesh), helperSit=[seatedHelper(false),seatedHelper(true)],helperSeats=helperSit.map(buffer);const jawGeo=(()=>{const old=emission,m=[];emission=m;box(0,-.014,0,.064,.040,.018,[.10,.062,.053]);emission=old;return m;})(),jawBuf=buffer(jawGeo);const birdData=Array.from({length:9},(_,i)=>hawkModel((i-4)*.115).map((x,k)=>k%10<3?x*1.32:x)), birdBuf=birdData.map(buffer), waveData=Array.from({length:15},(_,i)=>actorModel(0,false,false,(i-7)/7)), waveBuf=waveData.map(buffer);const rig=Array.from({length:4},(_,i)=>pickupPose(i,true)), rigBuf=rig.map(buffer), climber=Array.from({length:4},(_,i)=>pickupPose(i,true,false,true)), climberBuf=climber.map(buffer), hookGeo=hookupModels(),hookBuf=hookGeo.map(buffer), vans=vanModels(),vanBuf=vans.map(buffer), doors=truckDoors(),doorBuf=buffer(doors);const stingerCow=[-1,-.4,.4,1].map(bonusCow), stingerCowBuf=stingerCow.map(buffer);const sa=["aPos","aNorm","aColor","aMat"].map(x=>A(scene,x)),ka=A(sky,"p");
-let pitch=.145,lamp=true;
+let pitch=-.32,lamp=true;
 q("flash").onclick=()=>{lamp=!lamp;q("flash").textContent=lamp?"Light on":"Light off";q("flash").setAttribute("aria-pressed",String(lamp));};
 function matrix(f,r,u,origin,tx,ty){const n=.066,far=95,a=(far+n)/(far-n),b=-2*n*far/(far-n);return new Float32Array([r[0]/tx,u[0]/ty,a*f[0],f[0],r[1]/tx,u[1]/ty,a*f[1],f[1],r[2]/tx,u[2]/ty,a*f[2],f[2],-dot(r,origin)/tx,-dot(u,origin)/ty,-a*dot(f,origin)+b,-dot(f,origin)]);}
 function buildWheelSpokes(){const data=[],old=emission;emission=data;for(let j=0;j<5;j++){const a=j*Math.PI*2/5;beam([0,0,0],[Math.cos(a)*.172,Math.sin(a)*.172,0],.035,[.74,.74,.71]);}emission=old;return data;}
@@ -1260,7 +1260,23 @@ function draw(ms){
    }
  }if(mode==="ending"){if(!crewGround){crewAir=Math.max(0,9.78*(1-Math.max(0,storyT-6750)/4750));pitch=.39-.17*Math.min(1,Math.max(0,storyT-6850)/4500);}else if(storyT<11900){pitch=.225;}else{cam.x=-3.17;cam.z=5.13;pitch=.040;cam.yaw=.417+.27*Math.min(1,Math.max(0,storyT-14850)/3700);}}const flashAge=flashAt?ms-flashAt:9999;const reduced=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;const flash=flashAge<365?(reduced?.12:.58*(1.-flashAge/440)):0;
  let yaw=cam.yaw,lookPitch=pitch,o=[cam.x,eyeY,cam.z];if(mode==="ending"&&storyT<5600){o=[-6.8,1.92,-7.0];yaw=.40;lookPitch=.46;}
- if(cameraWalking()){let back=2.78;const sx=Math.cos(yaw)*.48,sz=-Math.sin(yaw)*.48;while(back>.52&&solid(cam.x-Math.sin(yaw)*back+sx,cam.z-Math.cos(yaw)*back+sz,.22))back-=.23;o=[cam.x-Math.sin(yaw)*back+sx,2.42+vanHeight(cam.x,cam.z),cam.z-Math.cos(yaw)*back+sz];lookPitch=Math.max(-.65,Math.min(.84,pitch-.22));}
+ if(cameraWalking()){
+   const dx=Math.sin(yaw),dz=Math.cos(yaw),sideX=dz,sideZ=-dx;
+   const down=Math.max(0,-pitch), steep=down/1.14;
+   const distance=3.95+1.25*steep, lateral=.43*(1-.70*steep);
+   let back=0;
+   // Keep the boom on the player's side of each barrier, not just out of it at the endpoint.
+   for(let t=.10;t<=distance+.001;t+=.10){
+     const shoulder=lateral*t/distance;
+     if(solid(cam.x-dx*t+sideX*shoulder,cam.z-dz*t+sideZ*shoulder,.13))break;
+     back=t;
+   }
+   const shoulder=lateral*back/distance;
+   // Elevation remains adjustable when the site fence shortens the horizontal arm.
+   const baseHeight=2.48+4.75*steep+vanHeight(cam.x,cam.z);
+   o=[cam.x-dx*back+sideX*shoulder,baseHeight,cam.z-dz*back+sideZ*shoulder];
+   lookPitch=pitch;
+ }
  if(mode==="hookup"){const hp=port.find(p=>p.id===hookPort);yaw=-.62;lookPitch=-.22;o=[hp.x+1.76,1.61,hp.z-3.42];}
  if(mode==="service"&&climbControl){
  const landing=smooth((climbHeight-8.65)/1.09);
@@ -1273,7 +1289,7 @@ function draw(ms){
  const ambient=reduced?0:ms*.001;
  const swingAngle=swingRide?-swingRide.side*.76*Math.cos(Math.PI*smooth((now()-swingRide.started)/3200)):-.73+.025*Math.sin(ambient*1.1);
  if(mode==="swing"&&swingRide){yaw=swingRide.side>0?Math.PI:0;lookPitch=-.09;o=[swingX,4.35-2.72*Math.cos(swingAngle),swingZ-3.75*Math.sin(swingAngle)];}
- const f=[Math.sin(yaw)*Math.cos(lookPitch),Math.sin(lookPitch),Math.cos(yaw)*Math.cos(lookPitch)],r=[Math.cos(yaw),0,-Math.sin(yaw)],u=cross(f,r),ty=.63/(["play","run","drive"].includes(mode)?cameraZoom:1),tx=ty*W/H;
+ const f=[Math.sin(yaw)*Math.cos(lookPitch),Math.sin(lookPitch),Math.cos(yaw)*Math.cos(lookPitch)],r=[Math.cos(yaw),0,-Math.sin(yaw)],u=cross(f,r),ty=(cameraWalking()?.73:.63)/(["play","run","drive"].includes(mode)?cameraZoom:1),tx=ty*W/H;
 
  web.viewport(0,0,w,h);web.clear(web.COLOR_BUFFER_BIT|web.DEPTH_BUFFER_BIT);
  web.disable(web.DEPTH_TEST);web.useProgram(sky);web.bindBuffer(web.ARRAY_BUFFER,skyBuf);
