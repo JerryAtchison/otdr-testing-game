@@ -515,11 +515,20 @@ function roadTiming(ms){
  }
  return t;
 }
-function bonusCow(pose){
+function bonusCow(pose,graze=0){
  let m=[],old=emission;emission=m;const hide=[.75,.69,.56],dark=[.11,.08,.066],mouth=[.62,.37,.34],hoof=[.074,.059,.052];
  box(-.06,.69,0,1.84,.78,.76,hide);box(-.6,.80,-.377,.64,.39,.029,dark);box(.49,1.09,-.379,.43,.31,.030,dark);box(.16,1.467,0,.59,.035,.39,dark);box(-.39,.77,.381,.53,.49,.031,dark);box(.48,1.01,.381,.59,.26,.031,dark);
+ const headStart=m.length;
  box(.82,.84,0,.39,.65,.61,hide);box(1.12,1.08,0,.53,.47,.57,dark);box(1.44,1.03,0,.23,.22,.51,mouth);box(1.558,1.066,-.117,.013,.059,.042,hoof);box(1.558,1.066,.117,.013,.059,.042,hoof);
  for(const o of [-1,1]){box(1.02,1.373,o*.396,.26,.095,.223,dark);box(1.02,1.425,o*.404,.154,.012,.091,mouth);box(1.198,1.375,o*.281,.098,.059,.013,hoof);box(1.24,1.388,o*.289,.033,.029,.009,[.74,.63,.52]);}
+ if(graze){
+  const c=Math.cos(graze),s=Math.sin(graze);
+  for(let i=headStart;i<m.length;i+=10){
+   const x=m[i]-.72,y=m[i+1]-1.23,nx=m[i+3],ny=m[i+4];
+   m[i]=.72+x*c-y*s;m[i+1]=1.23+x*s+y*c;
+   m[i+3]=nx*c-ny*s;m[i+4]=nx*s+ny*c;
+  }
+ }
  for(const a of [-1,1])for(const side of [-1,1]){
  const x=a*.67,z=side*.235,y=.095+Math.max(0,pose*a*side)*.28;
  beam([x,.78,z],[x-.07+pose*.10*a*side,.35+y*.40,z],.156,(a*side>0)?hide:dark);beam([x-.07+pose*.10*a*side,.35+y*.40,z],[x+.215*pose*a*side,y,z],.117,hide);box(x+.215*pose*a*side,Math.max(0,y-.066),z,.171,.116,.143,hoof);
@@ -588,7 +597,7 @@ precision mediump float;
 varying vec3 p,n,col;
 varying float mat;
 uniform vec3 eye,forward;
-uniform float lit,time,storm,cleaned,bonusMode;
+uniform float lit,time,ambientTime,storm,cleaned,bonusMode;
 float rnd(vec2 c){return fract(sin(dot(c,vec2(41.63,289.8)))*6158.163);}
 vec3 incidence(vec3 x,vec3 base,vec3 hue,float s){vec3 d=x-p;float r2=dot(d,d);vec3 l=normalize(d);float N=max(0.,dot(n,l));vec3 hv=normalize(l+normalize(eye-p));return hue*(base*N+vec3(.40)*pow(max(0.,dot(n,hv)),29.))*s/(1.+1.35*r2);}
 void main(){
@@ -610,7 +619,12 @@ void main(){
  if(bonusMode>1.5){c+=incidence(vec3(5.55,2.11,-4.67),base,vec3(1.,.70,.42),2.65);c+=incidence(vec3(5.82,1.43,-4.40),base,vec3(.22,.60,.70),2.5);}else if(bonusMode>.5){c+=incidence(vec3(13.89,.81,8.26),base,vec3(1.,.81,.56),18.);c+=incidence(vec3(13.89,.81,9.48),base,vec3(1.,.81,.56),18.);}
  c+=lit*cone*(.23+.77*max(0.,dot(n,-L)))*base*6.6/(1.+pow(.18*dist,2.));
  if(mat>.45&&mat<.58){vec3 r=reflect(-lunar,n);float wet=.17+.19*rnd(floor(p.xz*4.));c+=vec3(.23,.35,.53)*pow(max(0.,dot(r,normalize(view))),5.)*wet;}
- if(mat>2.5){float pulse=mat>3.5?.36+.64*pow((1.+sin(time*2.8))*.5,5.):1.;c=base*(.65+1.8*pulse);}
+ if(mat>4.5){
+  float drift=ambientTime*.88;
+  float swells=sin(p.z*15.0+sin(p.x*.57)*2.0-drift*2.0);
+  float ripples=sin(p.z*31.0+p.x*.45+drift)*sin((p.x-drift)*3.2+p.z);
+  c=base*(.64+.13*swells)+vec3(.16,.29,.34)*pow(max(0.,swells*.62+ripples*.38),4.);
+ }else if(mat>2.5){float pulse=mat>3.5?.36+.64*pow((1.+sin(time*2.8))*.5,5.):1.;c=base*(.65+1.8*pulse);}
  c=mix(c,vec3(.066,.127,.188),1.-exp(-.021*dist));c+=storm*(.2+.8*base)*vec3(.67,.75,1.);
  c = c/(1.+c*.55);
  gl_FragColor=vec4(pow(max(c,0.),vec3(.80)),1.);
@@ -660,11 +674,7 @@ box(0,-.17,4,90,.15,100,[.095,.114,.129],.52);
 box(0,-.10,1,18,.095,27,[.205,.216,.226],.52);
 box(0,-.018,-17.65,17.4,.02,11.0,[.19,.21,.23],.52);
 box(0,-.018,-31.25,17.4,.02,8.0,[.19,.21,.23],.52);
-box(0,-.009,creekZ,24,.013,3.8,[.09,.34,.42],3);
-for(let i=0;i<38;i++){
- const x=-11.6+((i*3.13)%23.2),z=creekZ-1.6+((i*.41)%3.2);
- box(x,.008,z,.24+(i%6)*.11,.008,.016,[.26,.55,.61],3);
-}
+box(0,-.009,creekZ,24,.013,3.8,[.09,.34,.42],5);
 for(const side of [-1,1]){
  const z=creekZ+side*2;
  box(0,-.05,z,22,.087,.23,[.32,.37,.31],.52);
@@ -703,6 +713,8 @@ box(0,0,0,.32,.022,.13,[.27,.53,.52],3);
 box(.13,0,0,.09,.020,.10,[.49,.72,.68],3);
 face([-.15,.012,0],[-.27,.012,.09],[-.25,.012,0],[-.27,.012,-.09],[0,1,0],[.26,.49,.50],3);
 emission=geom;
+const fireflyMesh=[];
+emission=fireflyMesh;box(0,0,0,.026,.026,.026,[.58,.81,.19],3);emission=geom;
 for(let z=-10;z<11;z+=2.4)box(-7.47,.004,z,.15,.006,.93,[.69,.38,.11]);
 for(let i=0;i<3;i++){const dz=-1.12+.27*i;box(0,.005,dz,6.55,.008,.10,[.67,.40,.12]);}
 for(let x=-9;x<=9;x+=3){box(x,0,13,.12,2,.12,steel);for(let y of [.28,1.01,1.70])beam([x,y,13],[Math.min(9,x+3),y,13],.04,steel);}
@@ -758,8 +770,6 @@ function pastureCow(x,z,look){
  box(x-d*1.22,.65,z+.12,.105,.17,.084,patch);
 }
 pastureCow(5.1,15.63,false);
-const pastureModel=[];
-emission=pastureModel;pastureCow(0,0,true);emission=geom;
 box(hayPoint.x+.14,0,hayPoint.z+.55,.70,.46,.41,[.71,.48,.16]);
 for(let i=0;i<14;i++){
  const y=.04+i*.028;
@@ -777,7 +787,7 @@ const scene=program(V,F),sky=program(SV,SF);
 function buffer(data){const b=web.createBuffer();web.bindBuffer(web.ARRAY_BUFFER,b);web.bufferData(web.ARRAY_BUFFER,new Float32Array(data),web.STATIC_DRAW);return b;}
 buildLadder();const skyBuf=buffer([-1,-1,1,-1,-1,1,1,1]),siteBuf=buffer(geom),kitBuf=buffer(kit);
 const U=(p,name)=>web.getUniformLocation(p,name),A=(p,name)=>web.getAttribLocation(p,name);
-const su={},ku={};for(const k of ["uView","eye","forward","lit","time","uOffset","uSpin","uHeading","storm","cleaned","bonusMode"])su[k]=U(scene,k);for(const k of ["front","right","up","tang","time","severity"])ku[k]=U(sky,k);
+const su={},ku={};for(const k of ["uView","eye","forward","lit","time","ambientTime","uOffset","uSpin","uHeading","storm","cleaned","bonusMode"])su[k]=U(scene,k);for(const k of ["front","right","up","tang","time","severity"])ku[k]=U(sky,k);
 const actors=[actorModel(-1,false),actorModel(1,false),actorModel(0,true),actorModel(-1,true),actorModel(1,true)], actorBuffers=actors.map(buffer), fiber=cableModel(), fiberBuffer=buffer(fiber), truck=truckModel(), truckBuffer=buffer(truck), spokes=buildWheelSpokes(), spokesBuffer=buffer(spokes);const topRadioParts=radioModels(), radioBuffers=topRadioParts.map(buffer);
 const helperMesh=actorModel(0,false,true), helperBuffer=buffer(helperMesh), helperSit=[seatedHelper(false),seatedHelper(true)],helperSeats=helperSit.map(buffer);const jawGeo=(()=>{const old=emission,m=[];emission=m;box(0,-.014,0,.064,.040,.018,[.10,.062,.053]);emission=old;return m;})(),jawBuf=buffer(jawGeo);const birdData=Array.from({length:9},(_,i)=>hawkModel((i-4)*.115).map((x,k)=>k%10<3?x*1.32:x)), birdBuf=birdData.map(buffer), waveData=Array.from({length:15},(_,i)=>actorModel(0,false,false,(i-7)/7)), waveBuf=waveData.map(buffer);const rig=Array.from({length:4},(_,i)=>pickupPose(i,true)), rigBuf=rig.map(buffer), climber=Array.from({length:4},(_,i)=>pickupPose(i,true,false,true)), climberBuf=climber.map(buffer), hookGeo=hookupModels(),hookBuf=hookGeo.map(buffer), vans=vanModels(),vanBuf=vans.map(buffer), doors=truckDoors(),doorBuf=buffer(doors);const stingerCow=[-1,-.4,.4,1].map(bonusCow), stingerCowBuf=stingerCow.map(buffer);const sa=["aPos","aNorm","aColor","aMat"].map(x=>A(scene,x)),ka=A(sky,"p");
 let pitch=.145,lamp=true;
@@ -1001,7 +1011,8 @@ function hawkModel(flap){
  emission=old;return m;
 }
 function hawkTool(){const m=[],old=emission;emission=m;box(0,0,0,.037,.30,.043,[.42,.48,.52]);box(0,.267,0,.109,.051,.061,[.54,.59,.63]);box(-.041,.295,0,.031,.039,.052,[.54,.59,.63]);box(.042,.295,0,.031,.039,.052,[.54,.59,.63]);emission=old;return m;}
-const pastureBuffer=buffer(pastureModel),swingBuffer=buffer(swingMesh),fishBuffer=buffer(fishMesh);
+const pastureGrazing=Array.from({length:9},(_,i)=>bonusCow(0,-i*.104)),pastureGrazingBuffers=pastureGrazing.map(buffer);
+const swingBuffer=buffer(swingMesh),fishBuffer=buffer(fishMesh),fireflyBuffer=buffer(fireflyMesh);
 function draw(ms){
  const W=c.clientWidth,H=c.clientHeight;if(!W||!H)return;const dpr=Math.min(1.55,window.devicePixelRatio||1,Math.sqrt(1600000/(W*H)));
  const w=Math.round(W*dpr),h=Math.round(H*dpr);
@@ -1033,7 +1044,8 @@ function draw(ms){
  const inVan=["drive","van","uploading","done"].includes(mode);
  if(mode==="boarding"){const t=now()-vanAt;if(t<1160){yaw=playerVan.yaw+.89;lookPitch=-.10;o=vanOffset(-3.95,2.03,-2.67);}else{yaw=playerVan.yaw;lookPitch=-.04;o=vanOffset(-.17,1.78,-.47);}}
  if(inVan){yaw=playerVan.yaw;lookPitch=-.041;o=vanOffset(-.17,1.78,-.47);}const roadT=mode==="road"?roadTiming(ms):0;if(mode==="road"){yaw=.61;lookPitch=-.080;o=[10.72,2.26,4.24];}
- const swingAngle=swingRide?-swingRide.side*.76*Math.cos(Math.PI*smooth((now()-swingRide.started)/3200)):-.73;
+ const ambient=reduced?0:ms*.001;
+ const swingAngle=swingRide?-swingRide.side*.76*Math.cos(Math.PI*smooth((now()-swingRide.started)/3200)):-.73+.025*Math.sin(ambient*1.1);
  if(swingRide){yaw=swingRide.side>0?Math.PI:0;lookPitch=-.09;o=[swingX,4.35-2.72*Math.cos(swingAngle),swingZ-3.75*Math.sin(swingAngle)];}
  const f=[Math.sin(yaw)*Math.cos(lookPitch),Math.sin(lookPitch),Math.cos(yaw)*Math.cos(lookPitch)],r=[Math.cos(yaw),0,-Math.sin(yaw)],u=cross(f,r),ty=.63,tx=ty*W/H;
 
@@ -1043,14 +1055,26 @@ function draw(ms){
  web.uniform3fv(ku.front,f);web.uniform3fv(ku.right,r);web.uniform3fv(ku.up,u);web.uniform2f(ku.tang,tx,ty);web.uniform1f(ku.time,ms*.001);web.uniform1f(ku.severity,stormStrength);web.drawArrays(web.TRIANGLE_STRIP,0,4);
  web.enable(web.DEPTH_TEST);web.useProgram(scene);
  web.uniformMatrix4fv(su.uView,false,matrix(f,r,u,o,tx,ty));web.uniform3fv(su.eye,o);web.uniform3fv(su.forward,[f[0],f[1]-.10,f[2]]);web.uniform1f(su.bonusMode,inVan?2:mode==="road"?1:0);web.uniform1f(su.lit,lamp?(mode==="service"&&(climbHeight>=9.74||loopPatched)?.38:mode==="hookup"?.46:inVan?.055:mode==="road"?.045:1):0);web.uniform1f(su.time,ms*.001);
- web.uniform1f(su.storm,flash);web.uniform1f(su.cleaned,["clear","reportClear","release","descending"].includes(crew)?1:0);function mesh(b,data,at=[0,0,0],spin=0,heading=0){web.uniform3fv(su.uOffset,at);web.uniform1f(su.uSpin,spin);web.uniform1f(su.uHeading,heading);web.bindBuffer(web.ARRAY_BUFFER,b);sa.forEach((i,j)=>{web.enableVertexAttribArray(i);web.vertexAttribPointer(i,j===3?1:3,web.FLOAT,false,40,j*12);});web.drawArrays(web.TRIANGLES,0,data.length/10);}
+ web.uniform1f(su.ambientTime,ambient);web.uniform1f(su.storm,flash);web.uniform1f(su.cleaned,["clear","reportClear","release","descending"].includes(crew)?1:0);function mesh(b,data,at=[0,0,0],spin=0,heading=0){web.uniform3fv(su.uOffset,at);web.uniform1f(su.uSpin,spin);web.uniform1f(su.uHeading,heading);web.bindBuffer(web.ARRAY_BUFFER,b);sa.forEach((i,j)=>{web.enableVertexAttribArray(i);web.vertexAttribPointer(i,j===3?1:3,web.FLOAT,false,40,j*12);});web.drawArrays(web.TRIANGLES,0,data.length/10);}
  mesh(siteBuf,geom);if(!tool)mesh(kitBuf,kit);
- const feeding=cowFedAt===null?0:smooth((now()-cowFedAt)/1700);
- mesh(pastureBuffer,pastureModel,[hayPoint.x,0,14.29-.82*feeding],0,feeding*Math.PI*.42);
+ const feedAge=cowFedAt===null?0:(now()-cowFedAt)/1000;
+ const feeding=smooth(feedAge/1.7),grazing=cowFedAt===null?0:smooth((feedAge-1.7)/.63);
+ const nibble=smooth((feedAge-2.33)/.5)*(1-smooth((feedAge-6)/.55));
+ const grazePose=Math.round(grazing*(8-(reduced?0:nibble*(1+Math.sin(ambient*12)))));
+ const cowPosition=[hayPoint.x+.22*feeding,0,14.45-.34*feeding];
+ const cowHeading=Math.PI*.32+feeding*Math.PI*.18+(1-feeding)*.13*Math.sin(ambient*.73);
+ if(!reduced&&feeding>0&&feeding<1){const gait=Math.floor(ambient*8)%stingerCow.length;mesh(stingerCowBuf[gait],stingerCow[gait],cowPosition,0,cowHeading);}
+ else mesh(pastureGrazingBuffers[grazePose],pastureGrazing[grazePose],cowPosition,0,cowHeading);
  mesh(swingBuffer,swingMesh,[swingX,4.35,swingZ],swingAngle,Math.PI/2);
- for(let i=0;i<8;i++){
-  const t=ms*.00043+i*1.77;
-  mesh(fishBuffer,fishMesh,[-5.4+Math.sin(t)*1.42,.022,creekZ+Math.cos(t+i)*1.25],0,Math.cos(t)>=0?0:Math.PI);
+ if(o[2]<creekZ+15){
+  for(let i=0;i<8;i++){
+   const t=ambient*.43+i*1.77;
+   mesh(fishBuffer,fishMesh,[-5.4+Math.sin(t)*1.42,.022,creekZ+Math.cos(t+i)*1.25],0,Math.atan2(1.25*Math.sin(t+i),1.42*Math.cos(t)));
+  }
+  if(!reduced)for(let i=0;i<7;i++){
+   const t=ambient*.64+i*1.13;
+   mesh(fireflyBuffer,fireflyMesh,[-7.7+i*2.38+Math.sin(t)*.43,.30+.47*(1+Math.sin(t*1.6)),creekZ+2.32+Math.cos(t*1.16)*.62]);
+  }
  }
  const vpos=vanOffset(0,0,0),openVan=mode==="boarding"?smooth((now()-vanAt)/520):0,headingVan=playerVan.yaw;
  mesh(vanBuf[0],vans[0],vpos,0,headingVan);mesh(vanBuf[1],vans[1],vanOffset(-.057*openVan,0,-1.48*openVan),0,headingVan);mesh(vanBuf[2],vans[2],vpos,0,headingVan);
