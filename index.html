@@ -33,6 +33,13 @@
  #combat-prompt{bottom:23%;padding:4px 10px 4px 5px;font-size:16px;gap:7px;left:52%}#combat-key{font-size:27px}
  #radio-caption{bottom:5%;width:min(630px,76vw);padding:6px 10px}#radio-caption #radio-line{font-size:17px}#radio-caption #radio-name{font-size:13px}
 }
+#collectible-toast{position:fixed;z-index:30;top:clamp(58px,12vh,105px);right:12px;width:min(254px,calc(100vw - 24px));padding:12px 14px;border:2px solid #ffdc91;border-radius:12px;background:#172534;box-shadow:0 12px 25px #000b;color:#fff4d8;pointer-events:none}
+#collectible-toast small,#collectible-toast strong{display:block}
+#collectible-toast small{color:#ffdc91;font-weight:800;letter-spacing:.08em}
+#collectible-toast strong{font-size:clamp(18px,4vw,25px)}
+#collectible-toast:not([hidden]){animation:collectible-pop .24s ease-out}
+@keyframes collectible-pop{from{transform:translateY(-10px) scale(.93);opacity:0}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){#collectible-toast:not([hidden]){animation:none}}
 </style>
 <canvas id="world" aria-label="3D cell site"></canvas><canvas id="overlay" aria-hidden="true"></canvas><div id="hud"><div class="top"><div><small>STORM SHIFT / FIELD SERVICE</small><h1>OTDR Testing Game</h1></div><div><div class="clock" id="clock">03:00</div><button id="sound" style="padding:6px;margin-top:6px;font-size:12px" aria-pressed="false">Sound off</button></div></div><div class="mission"><small id="step">DISPATCH</small><p id="objective">Restore the offline fiber link.</p><div class="ledger" id="ledger"></div></div><div class="cross">+</div><div class="bottom"><div class="buttons" id="pad"><button data-k="ArrowLeft" aria-label="Turn left">⟲</button><button data-k="KeyW" aria-label="Walk forward">▲</button><button data-k="ArrowRight" aria-label="Turn right">⟳</button><button data-k="KeyA" aria-label="Step left">◀</button><button data-k="KeyS" aria-label="Walk backward">▼</button><button data-k="KeyD" aria-label="Step right">▶</button></div><div class="grounded"><button id="action" disabled>Get closer</button><div class="keyhint">E to interact</div><button id="flash" aria-pressed="true" style="font-size:12px;padding:6px;margin-top:5px">Light on</button><button id="mouse" aria-pressed="false">Capture mouse</button><button id="radio" style="font-size:12px;padding:6px;margin:5px 0 0 3px">Radio (R)</button></div></div><span class="a11y" id="announce" aria-live="polite"></span></div>
 <div id="after-scene" hidden><p>The tower crew is leaving. Pack your tester and make for the blue service van.</p><button onclick="packGear()">Case OTDR</button></div><section id="dashboard" aria-labelledby="dash-title" hidden><div class="dashTop"><small>SERVICE VAN / CLOSEOUT TERMINAL</small><button class="dashToggle" id="wiper-toggle" title="Cycle intermittent, fast, and off">Wipers: Intermittent</button></div><h2 id="dash-title">Link B closeout</h2><div class="package"><div><strong>01 / OTDR traces</strong><p>Baseline · 4.65 dB<br>Retest · 0.08 dB</p></div><div><strong>02 / Tower tech photos</strong><div class="photos"><figure><img id="photoWide" alt="Tower and cell site"><figcaption>Site overview</figcaption></figure><figure><img id="photoRadio" alt="Tower radio and fiber connector"><figcaption>Top radio</figcaption></figure></div></div></div><div class="dashfoot"><button id="upload">Upload closeout package</button><button id="vanReplay" hidden>Play again</button><button id="stinger" hidden>Stay for the radio</button><progress id="uploadProgress" max="100" value="0" hidden></progress><p id="uplStatus" role="status">2 traces, 2 site photos. Nothing goes online.</p></div></section><aside id="roadside" hidden><div><small>STORM SHIFT / AFTER CLOSEOUT</small><p id="roadline" role="status">A few hundred yards beyond the gate…</p></div><button id="road-return">Return to closeout</button></aside><button id="combat-prompt" hidden><kbd id="combat-key" aria-hidden="true"></kbd><span id="combat-action"></span></button><div id="stage-readout" hidden></div><div id="radio-caption" role="status" hidden><small id="radio-name"></small><span id="radio-line"></span></div><div class="panel" id="panel"><section class="card" id="card" role="dialog" aria-modal="true" aria-labelledby="modal-title"></section></div>
@@ -60,7 +67,7 @@ function action(){
  if(mode==="drive"){exitDriving();return;}
  if(climbControl&&mode==="service"){if(climbHeight>=9.74)platformAction();else climbHeight=Math.min(9.74,climbHeight+1.6);return;}if(mode==="pack"){packGear();return;}if(mode==="run"){boardVan();return;}if(mode!=="play"||!target)return;
  const t=target;blip(false);
- if(t.type==="cow"){cowFedAt=now();bonusAudio("cowMoo",.55);lineOnRadio("cowFed");update();return;}
+ if(t.type==="cow"){cowFedAt=now();bonusAudio("cowMoo",.55);lineOnRadio("cowFed");collect("cow");update();return;}
  if(t.type==="van"){startDriving();return;}
  if(t.type==="swing"){startSwing(t.side);return;}
  if(t.type==="fish"){startFishing();return;}
@@ -274,19 +281,33 @@ function beginEnding(){
  Later(()=>{if(mode!=="ending")return;tires();q("radio-caption").hidden=false;q("radio-name").textContent="SFX";q("radio-line").textContent="Tires squeal as the rear wheels spin.";},20200);
  Later(()=>{if(mode!=="ending")return;[cam.x,cam.z,cam.yaw,pitch]=afterSceneView;packPrompt();},22300);
 }
-function resetStory(){cowFedAt=null;swingCrossed=creekPrize=false;creekPrizeCard.hidden=true;birdReadyAt=birdWaveAt=0;climbControl=false;loopPatched=false;climbHeight=0;missionTimers.forEach(clearTimeout);missionTimers=[];crew="waiting";cleanAt=0;cleanStep="idle";restoreView=null;distantFlash=false;stormStrength=0;powered=false;connected=null;diagnosed=false;beforeTrace=afterTrace=null;pendingMeasure=null;endingAt=0;endingStep=0;hair=false;crewGround=false;crewAir=9.95;flashAt=0;q("radio").disabled=false;q("radio-caption").hidden=true;q("stage-readout").hidden=true;radioUntil=0;}
+function resetStory(){cowFedAt=null;creekPrize=false;collectibles.clear();collectibleToast.hidden=creekPrizeCard.hidden=collectionSummary.hidden=true;birdReadyAt=birdWaveAt=0;climbControl=false;loopPatched=false;climbHeight=0;missionTimers.forEach(clearTimeout);missionTimers=[];crew="waiting";cleanAt=0;cleanStep="idle";restoreView=null;distantFlash=false;stormStrength=0;powered=false;connected=null;diagnosed=false;beforeTrace=afterTrace=null;pendingMeasure=null;endingAt=0;endingStep=0;hair=false;crewGround=false;crewAir=9.95;flashAt=0;q("radio").disabled=false;q("radio-caption").hidden=true;q("stage-readout").hidden=true;radioUntil=0;}
 
 const vanHome={x:5.55,z:-5.85,yaw:0}, playerVan={...vanHome,doorX:4.36,doorZ:-5.41};
 const creekZ=swingZ, practiceRamps=[{x:-4.8,z:-18.5},{x:4.8,z:-30.5}];
 let driveFrom="play",vanAwaySince=null,vanNudge=false;
-let swingRide=null,swingCrossed=false,fishCaught=0,creekPrize=false;
+let swingRide=null,fishCaught=0,creekPrize=false;
+const collectibleNames={swing:"River Swing Charm",cow:"Hay Bale Pin",fish:"Creek Fish Badge"};
+const collectibles=new Set(),collectibleToast=document.createElement("aside");
+collectibleToast.id="collectible-toast";collectibleToast.hidden=true;collectibleToast.setAttribute("role","status");
+const collectibleLabel=document.createElement("small"),collectibleName=document.createElement("strong");
+collectibleToast.append(collectibleLabel,collectibleName);document.body.append(collectibleToast);
+let collectibleNotice=0;
+function showCollectible(label,name){
+ const token=++collectibleNotice;collectibleLabel.textContent=label;collectibleName.textContent=name;collectibleToast.hidden=false;
+ Later(()=>{if(token===collectibleNotice)collectibleToast.hidden=true;},5300);
+}
+function collect(id){
+ if(collectibles.has(id))return;
+ collectibles.add(id);showCollectible("COLLECTIBLE FOUND · "+collectibles.size+" / 3",collectibleNames[id]);
+}
 function startFishing(){
  open('<small>CREEK BANK</small><h2 id="modal-title">Fishing pole</h2><p id="fish-status" role="status">Cast from the bank. You can reel in whenever the bobber dips.</p><p id="fish-total"></p><p><button id="fish-action">Cast line</button></p>');
  const button=q("fish-action"),status=q("fish-status"),total=q("fish-total");
  const count=()=>{total.textContent="Fish caught and released: "+fishCaught;};count();
  let biting=false;
  button.onclick=()=>{
-   if(biting){fishCaught++;count();biting=false;button.textContent="Cast again";status.textContent="Caught a creek fish and let it go.";blip(true);return;}
+   if(biting){fishCaught++;count();biting=false;button.textContent="Cast again";status.textContent="Caught a creek fish and let it go.";blip(true);collect("fish");return;}
    button.disabled=true;status.textContent="Line in the water…";
    Later(()=>{if(!button.isConnected||q("panel").hidden)return;biting=true;button.disabled=false;button.textContent="Reel it in";status.textContent="The bobber dipped. You’ve got a bite!";},2200);
  };
@@ -354,6 +375,8 @@ const creekPrizeCard=document.createElement("p");
 creekPrizeCard.className="ot-status";creekPrizeCard.style.color="#ffdc91";creekPrizeCard.setAttribute("role","status");
 creekPrizeCard.textContent="Creekside Callout unlocked · A golden cow for your dashboard.";
 creekPrizeCard.hidden=true;q("dashboard").append(creekPrizeCard);
+const collectionSummary=document.createElement("p");
+collectionSummary.hidden=true;q("dashboard").append(collectionSummary);
 let crewGone=false, boardFrom=null, afterSceneView=null, hookAt=0, homeView=null, hookPort="B", vanAt=0, uploadAt=0, caseReady=false, rainClip=null, contactLatched=false;
 const userPhotos=[];
 function bodyReady(){return mode==="pack"||mode==="run";}
@@ -375,7 +398,7 @@ function packGear(){if(!caseReady)return;caseReady=false;q("after-scene").hidden
 function boardVan(){
  if(mode!=="run"||!nearVanDoor())return;
  boardFrom=[cam.x,0,cam.z];mode="boarding";vanAt=now();keys.clear();drag=null;singleShot();if(document.pointerLockElement===c)document.exitPointerLock();
- Later(()=>{if(mode!=="boarding")return;mode="van";playStormAudio(true);winterCabReset();creekPrize=swingCrossed&&cowFedAt!==null&&fishCaught>0;creekPrizeCard.hidden=!creekPrize;q("dashboard").hidden=false;q("step").textContent="08 / UPLOAD";q("objective").textContent="You're inside. Send the simulated closeout package.";q("upload").focus();},1600);
+ Later(()=>{if(mode!=="boarding")return;mode="van";playStormAudio(true);winterCabReset();creekPrize=collectibles.size===3;creekPrizeCard.hidden=!creekPrize;collectionSummary.hidden=!collectibles.size;collectionSummary.textContent="This callout’s collectibles: "+[...collectibles].map(id=>collectibleNames[id]).join(" · ");q("dashboard").hidden=false;q("step").textContent="08 / UPLOAD";q("objective").textContent="You're inside. Send the simulated closeout package.";if(creekPrize)showCollectible("CREEKSIDE CALLOUT UNLOCKED","Golden Dashboard Cow");q("upload").focus();},1600);
 }
 function uploadCloseout(){
  if(mode!=="van")return;mode="uploading";uploadAt=now();q("upload").disabled=true;q("uplStatus").textContent="Uploading locally…";q("uploadProgress").hidden=false;q("uploadProgress").value=0;
@@ -1053,7 +1076,7 @@ function step(ms){
  if(mode==="drive")driveStep(dt);
  if(swingRide&&now()-swingRide.started>=3200){
   cam.x=swingX;cam.z=swingZ-swingRide.side*2.7;cam.yaw=swingRide.side>0?Math.PI:0;pitch=.12;
-  swingRide=null;swingCrossed=true;mode="play";cachedObjective="";update();
+  swingRide=null;mode="play";cachedObjective="";update();collect("swing");
  }
  if(mode==="play"||mode==="run"){
  if(keys.has("ArrowLeft"))cam.yaw-=dt*1.66;if(keys.has("ArrowRight"))cam.yaw+=dt*1.66;
