@@ -614,18 +614,32 @@ void main(){
  c += incidence(vec3(5.9,3.32,6.65),base,vec3(.43,.70,1.),34.);
  c += incidence(vec3(0.,1.77,1.44),base,vec3(.61,1.,.81),3.);
  c += incidence(vec3(-2.4,1.36,-5.94),base,vec3(1.,.69,.29),2.);
+ if(p.z< -15.){
+  c += incidence(vec3(-3.06,1.57,-22.3),base,vec3(1.,.59,.24),5.2);
+  c += incidence(vec3(3.06,1.57,-27.7),base,vec3(.47,.84,1.),3.8);
+ }
  vec3 L=-normalize(view);
  float cone=smoothstep(.88,.975,dot(L,forward));
  if(bonusMode>1.5){c+=incidence(vec3(5.55,2.11,-4.67),base,vec3(1.,.70,.42),2.65);c+=incidence(vec3(5.82,1.43,-4.40),base,vec3(.22,.60,.70),2.5);}else if(bonusMode>.5){c+=incidence(vec3(13.89,.81,8.26),base,vec3(1.,.81,.56),18.);c+=incidence(vec3(13.89,.81,9.48),base,vec3(1.,.81,.56),18.);}
  c+=lit*cone*(.23+.77*max(0.,dot(n,-L)))*base*6.6/(1.+pow(.18*dist,2.));
  if(mat>.45&&mat<.58){vec3 r=reflect(-lunar,n);float wet=.17+.19*rnd(floor(p.xz*4.));c+=vec3(.23,.35,.53)*pow(max(0.,dot(r,normalize(view))),5.)*wet;}
- if(mat>4.5){
+ if(mat>5.5){
+  float striation=sin(p.y*9.+sin(p.x*3.+p.z*2.)*1.6);
+  float wear=rnd(floor(vec2(p.x+p.z,p.y)*36.));
+  float moss=smoothstep(.15,.83,n.y)*smoothstep(.20,.80,sin(p.x*1.2+p.z*.8)*.5+.5);
+  c=mix(c*(.85+.11*striation+.12*wear),c*vec3(.62,1.22,.75),moss*.52);
+ }else if(mat>4.5){
   float drift=ambientTime*.88;
   float swells=sin(p.z*15.0+sin(p.x*.57)*2.0-drift*2.0);
   float ripples=sin(p.z*31.0+p.x*.45+drift)*sin((p.x-drift)*3.2+p.z);
+  float angle=1.-abs(dot(normalize(view),n));
+  float glint=pow(max(0.,dot(reflect(-lunar,n),normalize(view))),10.);
+  float shore=smoothstep(1.55,1.91,abs(p.z+25.)+.06*swells);
   c=base*(.64+.13*swells)+vec3(.16,.29,.34)*pow(max(0.,swells*.62+ripples*.38),4.);
+  c+=vec3(.09,.19,.25)*angle*angle+vec3(.29,.46,.54)*glint+vec3(.13,.25,.23)*shore*(.72+.28*ripples);
  }else if(mat>2.5){float pulse=mat>3.5?.36+.64*pow((1.+sin(time*2.8))*.5,5.):1.;c=base*(.65+1.8*pulse);}
- c=mix(c,vec3(.066,.127,.188),1.-exp(-.021*dist));c+=storm*(.2+.8*base)*vec3(.67,.75,1.);
+ vec3 fog=mix(vec3(.058,.133,.16),vec3(.074,.10,.19),smoothstep(.0,8.,p.y));
+ c=mix(c,fog,1.-exp(-.019*dist));c+=storm*(.2+.8*base)*vec3(.67,.75,1.);
  c = c/(1.+c*.55);
  gl_FragColor=vec4(pow(max(c,0.),vec3(.80)),1.);
 }
@@ -645,7 +659,7 @@ vec2 az=vec2(atan(d.x,d.z), d.y);
 vec3 moon=normalize(vec3(-.42,.30,.87));
 float M=max(0.,dot(d,moon));
 float hori=exp(-max(d.y,0.)*7.);
-vec3 c=mix(vec3(.010,.024,.056),vec3(.080,.141,.218),hori);
+vec3 c=mix(vec3(.020,.025,.071),vec3(.100,.208,.246),hori);
 vec2 sv=az*230.;
 float star=step(.986,h(floor(sv)))*(1.-smoothstep(.03,.2,length(fract(sv)-.5)))*smoothstep(.03,.32,d.y);
 c+=star*(1.-severity*.86)*(.5+.25*sin(time*1.6+h(floor(sv))*33.));
@@ -654,8 +668,10 @@ float clouds=smoothstep(.40,.81,cl)*smoothstep(.015,.09,d.y)*(1.-smoothstep(.11,
 c+=clouds*vec3(.078,.10,.14);c*=1.-clouds*.44;float frontCloud=smoothstep(.34,.71,ns(az*vec2(3.6,17.)+vec2(time*.020,0.))*.70+ns(az*vec2(9.9,32.)-vec2(time*.012,0.))*.30);c=mix(c,vec3(.021,.051,.086)*(1.+1.55*frontCloud),severity*frontCloud*.84);
 c+=vec3(.34,.47,.65)*pow(M,200.)*.34;
 float disc=smoothstep(.99975,.99988,M);c+=disc*vec3(.81,.88,.91)*(.72+.28*ns(az*310.));
-float hills=(ns(vec2(az.x*9.,6.4))*.079+ns(vec2(az.x*19.,6.4))*.027)-.07;
-c=mix(vec3(.025,.063,.093)+hori*.005,c,smoothstep(hills-.005,hills+.004,d.y));
+float farRidge=ns(vec2(az.x*4.,8.))*0.19+ns(vec2(az.x*11.,4.))*.053-.018;
+float nearRidge=ns(vec2(az.x*7.,13.))*.105+ns(vec2(az.x*18.,17.))*.038-.038;
+c=mix(vec3(.079,.139,.202),c,smoothstep(farRidge-.005,farRidge+.004,d.y));
+c=mix(vec3(.039,.099,.115),c,smoothstep(nearRidge-.004,nearRidge+.003,d.y));
 gl_FragColor=vec4(c,1.);
 }
 `;
@@ -669,19 +685,83 @@ function box(x,y,z,w,h,d,col,mat){oriented([x,y+h/2,z],baseAxes,[w/2,h/2,d/2],co
 function beam(a,b,w,col,mat){let y=norm(vec(b,a)),x=norm(cross(y,Math.abs(y[1])>.89?[0,0,1]:[0,1,0])),z=cross(x,y);oriented(scale(add(a,b),.5),[x,y,z],[w/2,Math.hypot(...vec(b,a))/2,w/2],col,mat);}
 function cyl(x,y,z,h,r,col,mat=1,ns=14){for(let i=0;i<ns;i++){const a=i/ns*6.283,b=(i+1)/ns*6.283,n=[Math.cos((a+b)/2),0,Math.sin((a+b)/2)],u=[x+r*Math.cos(a),y,z+r*Math.sin(a)],v=[x+r*Math.cos(b),y,z+r*Math.sin(b)],top=[0,h,0];face(u,v,add(v,top),add(u,top),n,col,mat);face([x,y+h,z],add(u,top),add(v,top),[x,y+h,z],[0,1,0],col,mat);}}
 function tag(x,y,z,s,color){labels.push({p:[x,y,z],s,color});}
+// Painted-style faceted silhouettes. Batch them into the static world mesh.
+function landscapeSeed(n){const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x);}
+function facetedLayer(x,y,z,r,h,sides,phase,color,seed,material=1,topRatio=0,zScale=1){
+ for(let i=0;i<sides;i++){
+  const a=phase+i/sides*2*Math.PI,b=phase+(i+1)/sides*2*Math.PI;
+  const p=[x+r*Math.cos(a),y,z+zScale*r*Math.sin(a)],q=[x+r*Math.cos(b),y,z+zScale*r*Math.sin(b)];
+  const tip=(p)=>[x+(p[0]-x)*topRatio,y+h,z+(p[2]-z)*topRatio];
+  const shade=.77+.40*landscapeSeed(seed+i);
+  face(p,q,tip(q),tip(p),norm(cross(vec(tip(p),p),vec(q,p))),scale(color,shade),material);
+ }
+}
+function pine(x,z,height,seed){
+ const trunk=[.23,.15,.13];
+ cyl(x,-.018,z,height*.66,height*.034,trunk,1,7);
+ for(let tier=0;tier<4;tier++){
+  const green=[[.079,.229,.204],[.105,.294,.237],[.133,.347,.263],[.174,.392,.291]][tier];
+  facetedLayer(x,height*(.14+.164*tier),z,height*(.233-.038*tier),height*(.48-.026*tier),7,
+   landscapeSeed(seed+tier)*6,green,seed*11+tier*13);
+ }
+}
+function riverRock(x,z,r,seed){
+ const h=r*(.43+.4*landscapeSeed(seed)),phase=landscapeSeed(seed+2)*3;
+ const stone=[.34,.40,.43];
+ facetedLayer(x,-.019,z,r,h,6,phase,stone,seed,6,.68,.78);
+ facetedLayer(x,h-.019,z,r*.68,r*.34,6,phase,stone,seed+7,6,0,.78);
+}
+function reeds(x,z,size,seed){
+ for(let j=0;j<5;j++){
+  const a=landscapeSeed(seed+j)*6.283,h=size*(.55+landscapeSeed(seed+j+12)*.55),w=.028;
+  const dx=Math.cos(a),dz=Math.sin(a),b=[x+dx*.17,.008,z+dz*.17];
+  const l=[b[0]+dz*w,0,b[2]-dx*w],r=[b[0]-dz*w,0,b[2]+dx*w];
+  const stem=[x+dx*h*.38,h*.64,z+dz*h*.38],tip=[x+dx*h*.69,h,z+dz*h*.69];
+  face(l,r,stem,tip,[dz,.51,-dx],[.18+j*.016,.34+j*.018,.21],1);
+ }
+}
 const steel=[.36,.46,.52],dark=[.14,.20,.24],rubber=[.095,.115,.135],concrete=[.30,.34,.37],ecru=[.72,.74,.70],gold=[.82,.45,.11];
-box(0,-.17,4,90,.15,100,[.095,.114,.129],.52);
+box(0,-.17,4,90,.15,100,[.105,.171,.144],.52);
 box(0,-.10,1,18,.095,27,[.205,.216,.226],.52);
 box(0,-.018,-17.65,17.4,.02,11.0,[.19,.21,.23],.52);
 box(0,-.018,-31.25,17.4,.02,8.0,[.19,.21,.23],.52);
 box(0,-.009,creekZ,24,.013,3.8,[.09,.34,.42],5);
 for(const side of [-1,1]){
  const z=creekZ+side*2;
- box(0,-.05,z,22,.087,.23,[.32,.37,.31],.52);
- for(let i=0;i<14;i++){const x=i*.82*side;box(x,.014,z+(i%3)*.10,.24,.055,.14,[.36,.41,.42]);}
+ box(0,-.05,z,22,.087,.23,[.29,.34,.26],.52);
+ for(let i=0;i<28;i++){
+  const x=-13.6+i*1.0+(landscapeSeed(i+side*13)-.5)*.49;
+  // Keep the bridge, path to the pole, and swing landings clear.
+  if(Math.abs(x)<2.9||Math.abs(x-swingX)<1.02||Math.abs(x+5.5)<.92)continue;
+  const seed=i+(side+1)*16;
+  if(Math.abs(x)>8.75)riverRock(x,z+side*.22,.20+landscapeSeed(seed+3)*.49,seed);
+  reeds(x,z-side*.11,.26+landscapeSeed(seed+7)*.30,seed);
+ }
 }
-for(let i=0;i<22;i++)box(0,.018,creekZ-2.1+i*.2,5.3,.065,.185,[.34+i%3*.033,.26,.18]);
+for(const side of [-1,1])for(let i=0;i<17;i++){
+ const seed=i+19*(side+1),z=-39+i*3.5+(landscapeSeed(seed+25)-.5)*2;
+ const x=side*(11.2+landscapeSeed(seed+3)*4.3);
+ pine(x,z,3+landscapeSeed(seed+9)*3.25,seed);
+ if(i%3===0)riverRock(x-side*.87,z+.55,.62+landscapeSeed(seed)*.55,seed+6);
+}
+for(let i=0;i<9;i++){
+ const x=-19+i*4.4,z=18.2+landscapeSeed(i+77)*4.4;
+ pine(x,z,3.8+landscapeSeed(i+101)*3.2,i+80);
+}
+for(let i=0;i<22;i++){
+ const z=creekZ-2.1+i*.2,shade=landscapeSeed(i+75);
+ box(0,.018,z,5.3,.065,.185,[.29+.12*shade,.21+.085*shade,.15+.046*shade]);
+ for(const x of [-2.4,2.4])box(x,.083,z,.045,.008,.038,[.19,.25,.26]);
+}
 for(const x of [-2.64,2.64]){box(x,.08,creekZ,.09,.19,4.4,steel);for(const z of [-2.12,2.12])box(x,.08,creekZ+z,.16,.50,.16,steel);}
+for(const side of [-1,1]){
+ const x=side*3.06,z=creekZ-side*2.7;
+ const glow=side<0?[.98,.63,.24]:[.39,.76,.98];
+ cyl(x,0,z,1.61,.057,[.19,.16,.13],1,7);
+ box(x,1.33,z,.27,.12,.27,rubber);box(x,1.45,z,.17,.22,.17,glow,3);
+ for(const a of [-1,1])for(const b of [-1,1])box(x+a*.113,1.40,z+b*.113,.029,.31,.029,dark);
+ facetedLayer(x,1.71,z,.20,.12,4,Math.PI/4,dark,23);
+}
 for(const {x,z} of practiceRamps){
  for(const side of [-1,1]){
   const a=[x-1.9,.015,z+side*2.8],b=[x+1.9,.015,z+side*2.8],c=[x+1.9,.835,z],d=[x-1.9,.835,z];
@@ -737,6 +817,10 @@ for(const p of port){const x=p.x,z=p.z;
  box(x+.43,.91,z-.523,.076,.26,.075,[.62,.66,.63]);box(x+.454,.99,z-.563,.032,.039,.015,rubber);
  box(x,1.48,z-.52,.95,.32,.045,rubber);box(x,1.55,z-.548,.72,.155,.015,[.04,.13,.11]);
  for(let s of [-1,0,1])box(x+s*.15,1.604,z-.560,.040,.038,.018,s===0&&p.id==="B"?[1.,.23,.055]:[.25,.91,.62],3);
+ for(const u of [-.50,.50])for(const y of [.42,1.38,1.90])box(x+u,y,z-.518,.031,.032,.02,[.62,.66,.63]);
+ box(x,1.91,z-.516,.80,.095,.023,[.17,.23,.26]);
+ box(x-.27,1.95,z-.534,.20,.021,.014,p.id==="B"?[.80,.43,.20]:[.47,.66,.57]);
+ for(let i=0;i<5;i++)box(x+.09+i*.049,1.938,z-.534,.018,.042,.012,[.44,.55,.57]);
  box(x,.49,z-.525,.88,.28,.025,dark);
  for(let y=.515;y<.75;y+=.0285)box(x,y,z-.544,.79,.011,.009,rubber);
  box(x-.41,1.17,z-.522,.21,.18,.016,gold);box(x-.34,1.195,z-.533,.04,.042,.006,rubber);

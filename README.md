@@ -12,7 +12,7 @@ Troubleshoot a fiber link in your browser. Find Link B, capture a baseline, and 
 
 Between mission actions, you can get into the service van. Use W/S or ↑/↓ to drive, A/D or ←/→ to steer (the movement pad also works), and E to park and get out. Try the ramps, cross the river on the rope swing, or use the pole on the creekside table to catch and release fish. Feeding the cow by the fence is optional too.
 
-Look for fireflies over the creek and watch the cow come over to eat after you leave her hay. The game honors reduced-motion preferences for ambient creek effects.
+Follow the lanterns to the creek, look for fireflies along the banks, and watch the cow come over to eat after you leave her hay. The game honors reduced-motion preferences for ambient creek effects.
 
 Each side activity unlocks one collectible with a pop-up: the River Swing Charm, Hay Bale Pin, or Creek Fish Badge. Collect all three different items in one callout to unlock the refillable van boost at closeout. Hold **Shift** or the on-screen **Boost** button while driving forward. The charge refills automatically when you're not boosting. You can upload the results and drive normally without earning it.
 
