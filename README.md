@@ -12,6 +12,8 @@ Troubleshoot a fiber link in your browser. Find Link B, capture a baseline, and 
 
 Between mission actions, you can get into the service van. Use W/S or ↑/↓ to drive, A/D or ←/→ to steer (the movement pad also works), and E to park and get out. Try the ramps, cross the river on the rope swing, or use the pole on the creekside table to catch and release fish. Feeding the cow by the fence is optional too.
 
+Finish all three side activities in one callout to earn a golden cow for the dashboard when you return to the van for closeout. You can upload the results without earning it.
+
 The second cleaning pass depicts a wet/dry clean on a compatible removable plug. The [Cisco fiber-cleaning guide](https://www.cisco.com/c/en/us/support/docs/optical/synchronous-digital-hierarchy-sdh/51834-cleanfiber2.html) specifies 99% isopropyl alcohol and a lint-free wipe for this method; it does not recommend wet cleaning bulkheads or receptacles.
 
 This is a fictional, independent browser simulation. It is not safety training or vendor firmware.

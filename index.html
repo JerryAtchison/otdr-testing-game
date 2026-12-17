@@ -274,12 +274,12 @@ function beginEnding(){
  Later(()=>{if(mode!=="ending")return;tires();q("radio-caption").hidden=false;q("radio-name").textContent="SFX";q("radio-line").textContent="Tires squeal as the rear wheels spin.";},20200);
  Later(()=>{if(mode!=="ending")return;[cam.x,cam.z,cam.yaw,pitch]=afterSceneView;packPrompt();},22300);
 }
-function resetStory(){cowFedAt=null;birdReadyAt=birdWaveAt=0;climbControl=false;loopPatched=false;climbHeight=0;missionTimers.forEach(clearTimeout);missionTimers=[];crew="waiting";cleanAt=0;cleanStep="idle";restoreView=null;distantFlash=false;stormStrength=0;powered=false;connected=null;diagnosed=false;beforeTrace=afterTrace=null;pendingMeasure=null;endingAt=0;endingStep=0;hair=false;crewGround=false;crewAir=9.95;flashAt=0;q("radio").disabled=false;q("radio-caption").hidden=true;q("stage-readout").hidden=true;radioUntil=0;}
+function resetStory(){cowFedAt=null;swingCrossed=creekPrize=false;creekPrizeCard.hidden=true;birdReadyAt=birdWaveAt=0;climbControl=false;loopPatched=false;climbHeight=0;missionTimers.forEach(clearTimeout);missionTimers=[];crew="waiting";cleanAt=0;cleanStep="idle";restoreView=null;distantFlash=false;stormStrength=0;powered=false;connected=null;diagnosed=false;beforeTrace=afterTrace=null;pendingMeasure=null;endingAt=0;endingStep=0;hair=false;crewGround=false;crewAir=9.95;flashAt=0;q("radio").disabled=false;q("radio-caption").hidden=true;q("stage-readout").hidden=true;radioUntil=0;}
 
 const vanHome={x:5.55,z:-5.85,yaw:0}, playerVan={...vanHome,doorX:4.36,doorZ:-5.41};
 const creekZ=swingZ, practiceRamps=[{x:-4.8,z:-18.5},{x:4.8,z:-30.5}];
 let driveFrom="play",vanAwaySince=null,vanNudge=false;
-let swingRide=null,fishCaught=0;
+let swingRide=null,swingCrossed=false,fishCaught=0,creekPrize=false;
 function startFishing(){
  open('<small>CREEK BANK</small><h2 id="modal-title">Fishing pole</h2><p id="fish-status" role="status">Cast from the bank. You can reel in whenever the bobber dips.</p><p id="fish-total"></p><p><button id="fish-action">Cast line</button></p>');
  const button=q("fish-action"),status=q("fish-status"),total=q("fish-total");
@@ -350,6 +350,10 @@ document.addEventListener("keydown",e=>{
 });
 const driveButton=document.createElement("button");
 driveButton.textContent="Drive van";driveButton.onclick=startDriving;q("upload").before(driveButton);
+const creekPrizeCard=document.createElement("p");
+creekPrizeCard.className="ot-status";creekPrizeCard.style.color="#ffdc91";creekPrizeCard.setAttribute("role","status");
+creekPrizeCard.textContent="Creekside Callout unlocked · A golden cow for your dashboard.";
+creekPrizeCard.hidden=true;q("dashboard").append(creekPrizeCard);
 let crewGone=false, boardFrom=null, afterSceneView=null, hookAt=0, homeView=null, hookPort="B", vanAt=0, uploadAt=0, caseReady=false, rainClip=null, contactLatched=false;
 const userPhotos=[];
 function bodyReady(){return mode==="pack"||mode==="run";}
@@ -371,7 +375,7 @@ function packGear(){if(!caseReady)return;caseReady=false;q("after-scene").hidden
 function boardVan(){
  if(mode!=="run"||!nearVanDoor())return;
  boardFrom=[cam.x,0,cam.z];mode="boarding";vanAt=now();keys.clear();drag=null;singleShot();if(document.pointerLockElement===c)document.exitPointerLock();
- Later(()=>{if(mode!=="boarding")return;mode="van";playStormAudio(true);winterCabReset();q("dashboard").hidden=false;q("step").textContent="08 / UPLOAD";q("objective").textContent="You're inside. Send the simulated closeout package.";q("upload").focus();},1600);
+ Later(()=>{if(mode!=="boarding")return;mode="van";playStormAudio(true);winterCabReset();creekPrize=swingCrossed&&cowFedAt!==null&&fishCaught>0;creekPrizeCard.hidden=!creekPrize;q("dashboard").hidden=false;q("step").textContent="08 / UPLOAD";q("objective").textContent="You're inside. Send the simulated closeout package.";q("upload").focus();},1600);
 }
 function uploadCloseout(){
  if(mode!=="van")return;mode="uploading";uploadAt=now();q("upload").disabled=true;q("uplStatus").textContent="Uploading locally…";q("uploadProgress").hidden=false;q("uploadProgress").value=0;
@@ -916,6 +920,11 @@ function hawkModel(flap){
 }
 function hawkTool(){const m=[],old=emission;emission=m;box(0,0,0,.037,.30,.043,[.42,.48,.52]);box(0,.267,0,.109,.051,.061,[.54,.59,.63]);box(-.041,.295,0,.031,.039,.052,[.54,.59,.63]);box(.042,.295,0,.031,.039,.052,[.54,.59,.63]);emission=old;return m;}
 const pastureBuffer=buffer(pastureModel),swingBuffer=buffer(swingMesh),fishBuffer=buffer(fishMesh);
+const creekTrophy=bonusCow(0).map((value,i)=>{
+ const channel=i%10;
+ return channel<3?value*.145:channel>=6&&channel<=8?[.97,.67,.22][channel-6]:value;
+});
+const creekTrophyBuffer=buffer(creekTrophy);
 function draw(ms){
  const W=c.clientWidth,H=c.clientHeight;if(!W||!H)return;const dpr=Math.min(1.55,window.devicePixelRatio||1,Math.sqrt(1600000/(W*H)));
  const w=Math.round(W*dpr),h=Math.round(H*dpr);
@@ -967,6 +976,7 @@ function draw(ms){
  }
  const vpos=vanOffset(0,0,0),openVan=mode==="boarding"?smooth((now()-vanAt)/520):0,headingVan=playerVan.yaw;
  mesh(vanBuf[0],vans[0],vpos,0,headingVan);mesh(vanBuf[1],vans[1],vanOffset(-.057*openVan,0,-1.48*openVan),0,headingVan);mesh(vanBuf[2],vans[2],vpos,0,headingVan);
+ if(creekPrize)mesh(creekTrophyBuffer,creekTrophy,vanOffset(.61,1.358,1.76),0,headingVan-.35);
  const walking=Math.min(1,Math.max(0,(storyT-14200)/3650));
  const onGround=[.92,-.002,-5.24],stand=[-.42,0,8.91], high=[-.42,9.74,8.94];
  let figurePoint=crew==="waiting"?onGround:high, heading=Math.PI;
@@ -1043,7 +1053,7 @@ function step(ms){
  if(mode==="drive")driveStep(dt);
  if(swingRide&&now()-swingRide.started>=3200){
   cam.x=swingX;cam.z=swingZ-swingRide.side*2.7;cam.yaw=swingRide.side>0?Math.PI:0;pitch=.12;
-  swingRide=null;mode="play";cachedObjective="";update();
+  swingRide=null;swingCrossed=true;mode="play";cachedObjective="";update();
  }
  if(mode==="play"||mode==="run"){
  if(keys.has("ArrowLeft"))cam.yaw-=dt*1.66;if(keys.has("ArrowRight"))cam.yaw+=dt*1.66;
