@@ -1112,14 +1112,14 @@ function setCaptionPortrait(role){
 function hideCaptionPortrait(){const p=q("radio-portrait");if(p){p.hidden=true;p.innerHTML="";}}
 function embeddedAudioPlaying(){
  try{
-  if(typeof belt!=="undefined"&&belt&&!belt.paused&&!belt.ended)return true;
-  if(typeof document!=="undefined"){
-   const els=document.querySelectorAll("audio");
-   for(const a of els){if(!a.paused&&!a.ended&&a.currentTime>0)return true;}
+  if(typeof radioClips!=="undefined"&&radioClips){
+   for(const a of Object.values(radioClips)){if(a&&!a.paused&&!a.ended&&a.currentTime>0)return true;}
   }
  }catch{}
  return false;
 }
+let speakSeq=0,speakTimer=0;
+try{if(typeof window.speechSynthesis!=="undefined"){window.speechSynthesis.getVoices?.();window.speechSynthesis.addEventListener?.("voiceschanged",()=>window.speechSynthesis.getVoices?.());}}catch{}
 function pickVoiceForRole(role){
  const voices=(window.speechSynthesis.getVoices?.()||[]).filter(v=>/^en/i.test(v.lang));
  if(!voices.length)return null;
@@ -1136,18 +1136,28 @@ function pickVoiceForRole(role){
 }
 function speakCharacter(text,role="kid"){
  if(!sound||typeof window.speechSynthesis==="undefined"||embeddedAudioPlaying())return;
+ const seq=++speakSeq;
+ if(speakTimer){clearTimeout(speakTimer);speakTimer=0;}
  try{
+  if(window.speechSynthesis.paused)window.speechSynthesis.resume();
   window.speechSynthesis.cancel();
-  const u=new SpeechSynthesisUtterance(text);
-  const prof=role==="kid"?{pitch:1.18,rate:1.03,vol:0.78}:role==="ground"?{pitch:0.90,rate:0.96,vol:0.74}:{pitch:1.04,rate:0.98,vol:0.74};
-  u.pitch=prof.pitch;u.rate=prof.rate;u.volume=prof.vol;
-  const v=pickVoiceForRole(role);if(v)u.voice=v;
-  window.speechSynthesis.speak(u);
  }catch{}
+ speakTimer=setTimeout(()=>{
+  speakTimer=0;
+  if(seq!==speakSeq||!sound||embeddedAudioPlaying())return;
+  try{
+   if(window.speechSynthesis.paused)window.speechSynthesis.resume();
+   const u=new SpeechSynthesisUtterance(text);
+   const prof=role==="kid"?{pitch:1.18,rate:1.03,vol:0.86}:role==="ground"?{pitch:0.90,rate:0.96,vol:0.80}:{pitch:1.04,rate:0.98,vol:0.80};
+   u.pitch=prof.pitch;u.rate=prof.rate;u.volume=prof.vol;
+   const v=pickVoiceForRole(role);if(v)u.voice=v;
+   window.speechSynthesis.speak(u);
+  }catch{}
+ },45);
 }
 function speakLine(text){speakCharacter(text,"kid");}
-function nearRaceStart(){return mode==="drive"&&raceState==="idle"&&(Math.hypot(playerVan.x-24.5,playerVan.z+11.0)<24.0||Math.hypot(playerVan.x-dirtBike.x,playerVan.z-dirtBike.z)<24.0);}
-function nearRacerOnFoot(){return mode==="play"&&raceState==="idle"&&(Math.hypot(cam.x-24.5,cam.z+11.0)<16.0||Math.hypot(cam.x-dirtBike.x,cam.z-dirtBike.z)<16.0);}
+function nearRaceStart(){return mode==="drive"&&raceState==="idle"&&(Math.hypot(playerVan.x-24.5,playerVan.z+11.0)<12.5||Math.hypot(playerVan.x-dirtBike.x,playerVan.z-dirtBike.z)<12.5);}
+function nearRacerOnFoot(){return mode==="play"&&raceState==="idle"&&(Math.hypot(cam.x-24.5,cam.z+11.0)<11.0||Math.hypot(cam.x-dirtBike.x,cam.z-dirtBike.z)<11.0);}
 function showRaceBanner(main,sub="",ms=1400){
  const b=q("race-banner");b.className=main==="3"?"mk-3":main==="2"?"mk-2":main==="1"?"mk-1":main==="GO!"?"mk-go":"";
  b.style.animation="none";void b.offsetWidth;b.style.animation="";
@@ -1396,7 +1406,7 @@ function updateDirtRace(dt){
  if(near&&!kidWannaRaceSaid&&now()>radioUntil){
   kidWannaRaceSaid=true;
   kidSay("Wanna race? Pull up to the line and press T!",4200);
- }else if(kidDist>28.0){kidWannaRaceSaid=false;}
+ }else if(kidDist>18.0){kidWannaRaceSaid=false;}
  if(coPilotRun.active){
   coPilotRun.t+=dt;
   if(coPilotRun.t>=coPilotRun.dur){
@@ -1420,8 +1430,8 @@ function updateDirtRace(dt){
 
  // Advance rival kid clockwise around oval (slightly faster than unboosted van!)
  const perim=Math.PI*Math.sqrt(2*(OVAL_RX_MID*OVAL_RX_MID+OVAL_RZ_MID*OVAL_RZ_MID));
- // Speed = 10.6 m/s avg (2 laps = 39.1s vs unboosted inner van 45.7s vs boosted van 33.4s)
- const bikeTargetSpeed=10.60+.65*Math.sin(dirtBike.angle*2);
+ // Speed = 9.45 m/s avg (2 laps = 43.9s vs unboosted inner van 45.7s vs boosted van ~38.4s midline / ~32s inner)
+ const bikeTargetSpeed=9.45+.55*Math.sin(dirtBike.angle*2);
  dirtBike.speed+=(bikeTargetSpeed-dirtBike.speed)*(1-Math.exp(-dt*4));
  dirtBike.angle-=dirtBike.speed*dt/(perim/(Math.PI*2)); // clockwise
  const prevX=dirtBike.x,prevZ=dirtBike.z;
@@ -3369,7 +3379,7 @@ function draw(ms){
  if(!crewGone&&!crewGround&&crew!=="waiting"&&(mode!=="service"||serviceT<9500))mesh(fiberBuffer,fiber,figurePoint,0,heading);
  const drive=Math.max(0,(storyT-20900)/1000),truckX=2.15+4.9*drive*drive;
  if(!crewGone&&storyT<14450&&!coPilotActive&&!coPilotRun.active){const startle=(flashAt&&ms-flashAt<1350)||(mode==="service"&&serviceT>=12060&&serviceT<13250);mesh(helperSeats[startle?1:0],helperSit[startle?1:0],[truckX-1.70,0,8.86],0,Math.PI/2);}
- else if(!crewGone&&storyT<18080){const help=route([[14450,.31,.020,8.54],[15080,-.15,0,8.52],[16170,-.15,0,10.08],[17100,2.86,0,10.08],[18080,2.86,.43,9.56]],storyT);mesh(helperBuffer,helperMesh,help,0,storyT<15080?1.57:storyT<16170?Math.PI:storyT<17100?4.71:0);}
+ else if(!crewGone&&!coPilotActive&&!coPilotRun.active&&storyT<18080){const help=route([[14450,.31,.020,8.54],[15080,-.15,0,8.52],[16170,-.15,0,10.08],[17100,2.86,0,10.08],[18080,2.86,.43,9.56]],storyT);mesh(helperBuffer,helperMesh,help,0,storyT<15080?1.57:storyT<16170?Math.PI:storyT<17100?4.71:0);}
  const unplugged=["unplug","wipe","inspect","wipe2","dry","inspectAgain"].includes(cleanStep), lampModel=unplugged?2:afterTrace?3:1;
  mesh(radioBuffers[0],topRadioParts[0]);mesh(radioBuffers[lampModel],topRadioParts[lampModel]);mesh(radioBuffers[loopPatched?7:unplugged?5:4],topRadioParts[loopPatched?7:unplugged?5:4]);if(["wipe","wipe2","dry"].includes(cleanStep))mesh(radioBuffers[6],topRadioParts[6],[.022*Math.sin(ms*.014),.032*Math.sin(ms*.009),0]);
  const energy=((REVISED_MOUTH[mouthCue]||MOUTH[mouthCue])?.[Math.floor((now()-mouthStart)/40)]||0)/100;if(energy>.14&&mouthCue!=="holdPost"&&mouthCue!=="reportRadio"&&!aboard&&heading<.1){const y=figurePoint[1]+1.474-.013*energy;mesh(jawBuf, jawGeo,[figurePoint[0],y,figurePoint[2]-.183],0,0);}if(mode==="road"){const cowZ=6.15+5.27*smooth((roadT-970)/7600);const walk=roadT>980&&roadT<8520?Math.floor(roadT/130)%4:1;mesh(stingerCowBuf[walk],stingerCow[walk],[16.05,0,cowZ],0,-Math.PI/2);const safePull=roadT>8900?2.1*smooth((roadT-8900)/3800):0;mesh(truckBuffer,truck,[11.97+safePull,0,8.86]);mesh(doorBuf,doors,[13.23+safePull,0,8.12]);mesh(doorBuf,doors,[13.23+safePull,0,9.60]);for(const sx of [-1.27,1.21])mesh(spokesBuffer,spokes,[11.97+safePull+sx,.38,7.982],-safePull*2.1);}
@@ -3509,7 +3519,7 @@ function draw(ms){
  {const vg=ctx2.createRadialGradient(W*.5,H*.48,Math.min(W,H)*.34,W*.5,H*.5,Math.hypot(W,H)*.62);vg.addColorStop(0,"#0000");vg.addColorStop(1,"rgba(2,8,16,.38)");ctx2.fillStyle=vg;ctx2.fillRect(0,0,W,H);}
  if(mode==="run"){const [x,y,d]=project([playerVan.doorX,2.83,playerVan.doorZ]);const dx=playerVan.doorX-cam.x,dz=playerVan.doorZ-cam.z; const m=Math.ceil(Math.hypot(dx,dz));const sx=d>0?Math.max(80,Math.min(W-80,x)):((dx*Math.cos(cam.yaw)-dz*Math.sin(cam.yaw))>0?W-84:84),sy=d>0?Math.max(94,Math.min(H-155,y)):H*.37;
  ctx2.font="850 14px system-ui";ctx2.textAlign="center";ctx2.fillStyle="#153f69ee";ctx2.fillRect(sx-62,sy-17,124,27);ctx2.fillStyle="#ccf2ff";ctx2.fillText("VAN · "+ftNum(m)+" ft",sx,sy+2);}
- if(!firstPersonVan&&mode!=="road")for(const l of labels){if((tool&&l.s==="OTDR KIT")||(l.s==="Ground Hand"&&(crewGone||storyT>15350)))continue;const [x,y,d]=project(l.p);if(d<.3||d>24||x<-75||x>W+75||y<86||y>H-42)continue;let sz=l.s==="Ground Hand"?17:Math.max(12,Math.min(21,105/d));ctx2.font="750 "+sz+"px system-ui";ctx2.textAlign="center";const tw=ctx2.measureText(l.s).width;ctx2.fillStyle="#0a1827dc";ctx2.fillRect(x-tw/2-7,y-sz-1,tw+14,sz+6);ctx2.strokeStyle=l.color;ctx2.globalAlpha=.6;ctx2.strokeRect(x-tw/2-7,y-sz-1,tw+14,sz+6);ctx2.globalAlpha=1;ctx2.fillStyle=l.color;ctx2.fillText(l.s,x,y);}
+ if(!firstPersonVan&&mode!=="road")for(const l of labels){if((tool&&l.s==="OTDR KIT")||(l.s==="Ground Hand"&&(crewGone||coPilotActive||coPilotRun.active||storyT>15350)))continue;const [x,y,d]=project(l.p);if(d<.3||d>24||x<-75||x>W+75||y<86||y>H-42)continue;let sz=l.s==="Ground Hand"?17:Math.max(12,Math.min(21,105/d));ctx2.font="750 "+sz+"px system-ui";ctx2.textAlign="center";const tw=ctx2.measureText(l.s).width;ctx2.fillStyle="#0a1827dc";ctx2.fillRect(x-tw/2-7,y-sz-1,tw+14,sz+6);ctx2.strokeStyle=l.color;ctx2.globalAlpha=.6;ctx2.strokeRect(x-tw/2-7,y-sz-1,tw+14,sz+6);ctx2.globalAlpha=1;ctx2.fillStyle=l.color;ctx2.fillText(l.s,x,y);}
 }
 let promptStamp="";
 const largePrompt=q("combat-prompt");
@@ -3637,10 +3647,10 @@ function step(ms){
   walkStep(dt);
   if(raceState==="idle"&&mode==="play"){
    const kdFoot=Math.hypot(cam.x-dirtBike.x,cam.z-dirtBike.z);
-   if(kdFoot<12.0&&!kidOnFootSaid&&now()>radioUntil){
+   if(kdFoot<11.0&&!kidOnFootSaid&&now()>radioUntil){
     kidOnFootSaid=true;
     kidSay("Come race me with your van!",4600);
-   }else if(kdFoot>16.5){kidOnFootSaid=false;}
+   }else if(kdFoot>15.0){kidOnFootSaid=false;}
   }
   if(mode==="run"){const near=nearVan();q("action").disabled=!near;q("action").textContent=near?"Open van door":"Find service van";}else update();
  }else resetWalk();
